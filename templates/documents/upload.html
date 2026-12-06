@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Upload{% endblock %}
+{% block content %}
+<h1>Upload a document</h1>
+<div class="card">
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <p><label for="file">PDF, CSV, Excel (.xlsx) or image (PNG/JPG)</label><br>
+    <input type="file" id="file" name="file" accept=".pdf,.csv,.xlsx,.png,.jpg,.jpeg" required></p>
+    <button type="submit">Upload</button>
+  </form>
+</div>
+{% endblock %}

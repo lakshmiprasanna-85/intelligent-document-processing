@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ document.original_name }}{% endblock %}
+{% block content %}
+<h1>{{ document.original_name }}</h1>
+<div class="card">
+  <dl>
+    <dt>Type</dt><dd>{{ document.get_file_type_display }}</dd>
+    <dt>Size</dt><dd>{{ document.size_bytes|filesizeformat }}</dd>
+    <dt>Owner</dt><dd>{{ document.owner.username }}</dd>
+    <dt>Uploaded</dt><dd>{{ document.uploaded_at|date:"d M Y H:i" }}</dd>
+    <dt>SHA-256</dt><dd><code>{{ document.sha256 }}</code></dd>
+  </dl>
+  <p><a href="{% url 'document_download' document.pk %}">Download original</a></p>
+</div>
+<h2>Processing history</h2>
+{% for job in jobs %}
+<div class="card">
+  <p><b>Job {{ job.pk }}</b> &middot; {{ job.get_status_display }} &middot; attempts: {{ job.attempts }}</p>
+  {% if job.error_message %}<p class="message error">{{ job.error_message }}</p>{% endif %}
+  <ul>{% for log in job.logs.all %}<li>{{ log.created_at|date:"H:i:s" }} [{{ log.level }}] {{ log.message }}</li>{% endfor %}</ul>
+</div>
+{% endfor %}
+{% endblock %}
