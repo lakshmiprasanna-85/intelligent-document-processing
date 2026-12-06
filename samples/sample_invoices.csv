@@ -1,0 +1,4 @@
+invoice_number,customer,date,total
+INV-1001,Acme Traders,2026-01-05,1200.50
+INV-1002,Blue Orchard Ltd,2026-01-09,845.00
+INV-1003,Sunrise Stores,2026-01-14,2310.75
