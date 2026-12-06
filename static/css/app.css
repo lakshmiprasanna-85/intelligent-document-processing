@@ -1,0 +1,66 @@
+/* One stylesheet for the whole app. Change the variables below to re-theme it. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1c2430;
+  --muted: #5d6877;
+  --border: #dde1e7;
+  --accent: #2f5bd2;
+  --accent-text: #ffffff;
+  --danger: #b3261e;
+  --success: #1b7f46;
+  --warning: #9a6700;
+  --radius: 6px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.5; }
+a { color: var(--accent); }
+.topbar { background: var(--surface); border-bottom: 1px solid var(--border); }
+.topbar-in { max-width: 1100px; margin: 0 auto; padding: 0.75rem 1.25rem; display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+.wordmark { font-weight: 700; color: var(--text); text-decoration: none; }
+.topbar nav { display: flex; gap: 1rem; flex: 1; flex-wrap: wrap; }
+.topbar nav a { text-decoration: none; color: var(--muted); }
+.topbar nav a:hover, .topbar nav a[aria-current="page"] { color: var(--text); }
+.me { display: flex; align-items: center; gap: 0.75rem; font-size: 0.9rem; }
+.me span { color: var(--muted); display: block; font-size: 0.8rem; }
+.link-button { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
+.page { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+h1 { font-size: 1.6rem; margin: 0 0 0.25rem; }
+h2 { font-size: 1.15rem; margin: 1.5rem 0 0.5rem; }
+.lead { color: var(--muted); margin: 0 0 1.25rem; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
+.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.stat { font-size: 2rem; font-weight: 700; margin: 0; }
+.stat-label { color: var(--muted); margin: 0; }
+table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+th, td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.table-wrap { overflow-x: auto; }
+.button, button.button { display: inline-block; background: var(--accent); color: var(--accent-text); border: 0; border-radius: var(--radius); padding: 0.55rem 1rem; font: inherit; cursor: pointer; text-decoration: none; }
+.button.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+form.stack { display: grid; gap: 0.9rem; max-width: 480px; }
+label { font-weight: 600; display: block; margin-bottom: 0.25rem; }
+input[type="text"], input[type="password"], input[type="file"] { width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font: inherit; }
+.help { color: var(--muted); font-size: 0.85rem; }
+.errorlist { color: var(--danger); list-style: none; padding: 0; margin: 0.25rem 0; }
+.message { padding: 0.6rem 0.9rem; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); }
+.message.success { border-color: var(--success); color: var(--success); }
+.message.error { border-color: var(--danger); color: var(--danger); }
+.message.warning { border-color: var(--warning); color: var(--warning); }
+.badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.78rem; border: 1px solid var(--border); background: var(--bg); }
+.badge.queued, .badge.processing { color: var(--warning); }
+.badge.completed { color: var(--success); }
+.badge.failed, .badge.cancelled { color: var(--danger); }
+.badge.needs_review { color: var(--accent); }
+dl.meta { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.25rem; margin: 0; }
+dl.meta dt { color: var(--muted); }
+dl.meta dd { margin: 0; word-break: break-word; }
+code { background: var(--bg); padding: 0.05rem 0.3rem; border-radius: 4px; }
+
+/* Tables, forms and definition lists */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--border, #ddd); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; }
+dt { font-weight: 600; }
+code { word-break: break-all; }

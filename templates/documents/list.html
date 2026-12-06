@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Documents{% endblock %}
+{% block content %}
+<h1>Documents</h1>
+<div class="card">
+{% if documents %}
+<table>
+  <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Owner</th><th>Uploaded</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for d in documents %}
+  <tr>
+    <td><a href="{% url 'document_detail' d.pk %}">{{ d.original_name }}</a></td>
+    <td>{{ d.get_file_type_display }}</td>
+    <td>{{ d.size_bytes|filesizeformat }}</td>
+    <td>{{ d.owner.username }}</td>
+    <td>{{ d.uploaded_at|date:"d M Y H:i" }}</td>
+    <td>{{ d.jobs.all.0.get_status_display|default:"-" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No documents yet. <a href="{% url 'document_upload' %}">Upload one</a>.</p>
+{% endif %}
+</div>
+{% endblock %}

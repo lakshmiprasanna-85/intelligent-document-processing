@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Welcome, {{ user.get_full_name|default:user.get_username }}</h1>
+<p class="lead">You are signed in as <b>{{ user.get_role_display }}</b>.</p>
+<div class="card">
+  <p><a href="{% url 'document_upload' %}">Upload a document</a> or <a href="{% url 'document_list' %}">view your documents</a>.</p>
+</div>
+{% endblock %}
