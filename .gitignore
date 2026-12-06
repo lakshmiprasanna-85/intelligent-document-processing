@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Project specific ---
+.env
+db.sqlite3
+logs/
+private_storage/
+media/
+staticfiles/
+venv/
+.venv/
+.pytest_cache/
