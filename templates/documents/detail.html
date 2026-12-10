@@ -11,12 +11,14 @@
     <dt>SHA-256</dt><dd><code>{{ document.sha256 }}</code></dd>
   </dl>
   <p><a href="{% url 'document_download' document.pk %}">Download original</a></p>
+  {% with job=jobs.0 %}{% if job.status == 'queued' %}<form method="post" action="{% url 'document_extract' document.pk %}">{% csrf_token %}<button type="submit">Extract invoice fields</button></form>{% endif %}{% endwith %}
 </div>
 <h2>Processing history</h2>
 {% for job in jobs %}
 <div class="card">
   <p><b>Job {{ job.pk }}</b> &middot; {{ job.get_status_display }} &middot; attempts: {{ job.attempts }}</p>
   {% if job.error_message %}<p class="message error">{{ job.error_message }}</p>{% endif %}
+  {% if job.extracted_fields.all %}<h3>Extracted invoice fields</h3><table><thead><tr><th>Field</th><th>Value</th><th>Confidence</th><th>State</th><th>Source</th></tr></thead><tbody>{% for field in job.extracted_fields.all %}<tr><td>{{ field.get_name_display }}</td><td>{{ field.value|default:"—" }}</td><td>{{ field.confidence|floatformat:0 }}</td><td>{{ field.get_state_display }}</td><td>{{ field.source }}</td></tr>{% endfor %}</tbody></table>{% endif %}
   <ul>{% for log in job.logs.all %}<li>{{ log.created_at|date:"H:i:s" }} [{{ log.level }}] {{ log.message }}</li>{% endfor %}</ul>
 </div>
 {% endfor %}

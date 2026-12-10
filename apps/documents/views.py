@@ -10,6 +10,7 @@ from apps.audit.services import record_event
 from .selectors import documents_visible_to
 from .services import create_document
 from .validators import UploadValidationError
+from apps.processing.services import InvalidTransition, extract_invoice_fields
 
 
 @login_required
@@ -40,6 +41,19 @@ def document_upload(request):
 def document_detail(request, pk):
     document = get_object_or_404(documents_visible_to(request.user), pk=pk)
     return render(request, "documents/detail.html", {"document": document, "jobs": document.jobs.all()})
+
+
+@login_required
+@require_http_methods(["POST"])
+def document_extract(request, pk):
+    document = get_object_or_404(documents_visible_to(request.user), pk=pk)
+    try:
+        extract_invoice_fields(document.jobs.first(), actor=request.user)
+    except InvalidTransition as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, "Extraction completed. Review flagged fields before using the data.")
+    return redirect("document_detail", pk=document.pk)
 
 
 @login_required
