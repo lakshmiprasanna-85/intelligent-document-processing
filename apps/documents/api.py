@@ -12,6 +12,7 @@ from .models import Document
 from .selectors import documents_visible_to
 from .services import DuplicateDocumentError, create_document
 from .validators import UploadValidationError
+from apps.processing.services import InvalidTransition, extract_invoice_fields
 
 
 class DocumentSerializer(serializers.ModelSerializer):
@@ -53,6 +54,22 @@ class DocumentDetailView(RetrieveAPIView):
 
     def get_queryset(self):
         return documents_visible_to(self.request.user)
+
+
+class DocumentExtractView(APIView):
+    def post(self, request, pk):
+        document = get_object_or_404(documents_visible_to(request.user), pk=pk)
+        job = document.jobs.first()
+        if not job:
+            return Response({"detail": "No processing job exists for this document."}, status=409)
+        try:
+            job = extract_invoice_fields(job, actor=request.user)
+        except InvalidTransition as exc:
+            return Response({"detail": str(exc)}, status=409)
+        return Response({"document_id": str(document.pk), "job_id": job.pk, "status": job.status,
+                         "fields": [{"name": f.name, "value": f.value, "normalized_value": f.normalized_value,
+                                     "confidence": str(f.confidence), "state": f.state, "source": f.source}
+                                    for f in job.extracted_fields.all()]})
 
 
 class DocumentDownloadView(APIView):

@@ -22,9 +22,14 @@ Open http://127.0.0.1:8000 and sign in with `demo_uploader`, `demo_reviewer` or 
 python -m pytest
 ```
 
+## Week 2: invoice extraction
+
+Queued documents can be processed through the detail-page **Extract invoice fields** action or `POST /api/documents/<id>/extract/`. CSV and `.xlsx` files use their first data row; text-based PDFs use conservative labels. Images and scanned PDFs are flagged for review rather than returning invented data. Each field records its source, confidence, normalized value and state (`ok`, `low_confidence`, `missing`, `malformed`, `duplicate`).
+
 ## API
 - `GET/POST /api/documents/` (multipart field `file`)
 - `GET /api/documents/<id>/` and `/download/`
+- `POST /api/documents/<id>/extract/`
 - `GET /api/accounts/me/`
 
 ## Docs

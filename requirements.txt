@@ -4,3 +4,4 @@ psycopg2-binary>=2.9.10
 python-dotenv>=1.0
 pytest>=8.0
 pytest-django>=4.8
+PyMuPDF>=1.24
