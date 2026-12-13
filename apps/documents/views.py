@@ -47,8 +47,12 @@ def document_detail(request, pk):
 @require_http_methods(["POST"])
 def document_extract(request, pk):
     document = get_object_or_404(documents_visible_to(request.user), pk=pk)
+    job = document.jobs.first()
+    if not job:
+        messages.error(request, "No processing job exists for this document.")
+        return redirect("document_detail", pk=document.pk)
     try:
-        extract_invoice_fields(document.jobs.first(), actor=request.user)
+        extract_invoice_fields(job, actor=request.user)
     except InvalidTransition as exc:
         messages.error(request, str(exc))
     else:

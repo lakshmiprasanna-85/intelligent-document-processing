@@ -80,6 +80,11 @@ class ExtractedField(models.Model):
     def __str__(self):
         return f"{self.name}: {self.value[:40]}"
 
+    @property
+    def confidence_percent(self):
+        """Display confidence as a human-readable percentage in server-rendered views."""
+        return self.confidence * 100
+
 
 class JobLog(models.Model):
     """Append-only processing log lines for a job."""

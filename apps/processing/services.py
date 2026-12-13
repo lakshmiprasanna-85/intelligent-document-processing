@@ -1,12 +1,14 @@
 """Job lifecycle rules. All status changes go through `transition`."""
-import logging
 import csv
 import io
+import logging
 import re
 import zipfile
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from xml.etree import ElementTree
+
+import pymupdf
 
 from django.db import transaction
 from django.utils import timezone
@@ -124,12 +126,14 @@ def _from_xlsx(raw):
     return _from_csv((",".join(headers) + "\n" + ",".join(values)).encode())
 
 
-def _from_text(raw):
-    # PDF text is often visible in simple invoices. Binary/scanned PDFs intentionally
-    # fall through to review rather than claiming a fabricated OCR result.
-    text = raw.decode("latin-1", errors="ignore")
+def _from_pdf(raw):
+    """Extract text from a PDF without OCR; scanned files safely fall through to review."""
+    with pymupdf.open(stream=raw, filetype="pdf") as pdf:
+        text = "\n".join(page.get_text("text") for page in pdf)
     patterns = {
-        "invoice_number": r"(?:invoice(?:\s*(?:number|no|#))?)[\s:#-]*([A-Z0-9][A-Z0-9/_-]{1,})",
+        # Requiring an explicit number/no/# label prevents `Invoice Date` from
+        # being mistaken for an invoice number.
+        "invoice_number": r"(?:invoice\s*(?:number|no\.?|#))[\s:#-]*([A-Z0-9][A-Z0-9/_-]{1,99})",
         "customer_name": r"(?:bill\s*to|customer|client)[\s:]+([^\r\n]{2,80})",
         "invoice_date": r"(?:invoice\s*date|date)[\s:]+(\d{1,4}[/-]\d{1,2}[/-]\d{1,4})",
         "total_amount": r"(?:grand\s*total|total\s*(?:amount|due)?)[\s:₹$]*([0-9][0-9,]*(?:\.\d{1,2})?)",
@@ -138,8 +142,18 @@ def _from_text(raw):
     for name, pattern in patterns.items():
         match = re.search(pattern, text, flags=re.I)
         if match:
-            result[name] = _field(match.group(1), .72, ExtractionState.OK, source="PDF text")
+            result[name] = _field(match.group(1), .72, ExtractionState.OK, source="PyMuPDF text")
     return result
+
+
+def _extract_fields(document, raw):
+    if document.file_type == "csv":
+        return _from_csv(raw)
+    if document.file_type == "xlsx":
+        return _from_xlsx(raw)
+    if document.file_type == "pdf":
+        return _from_pdf(raw)
+    return {}
 
 
 def _validate(name, item):
@@ -179,29 +193,23 @@ def _validate(name, item):
     return item
 
 
-@transaction.atomic
-def extract_invoice_fields(job, actor=None):
-    """Extract one invoice record and leave ambiguous results in needs_review."""
-    job = ProcessingJob.objects.select_for_update().select_related("document").get(pk=job.pk)
-    if job.status != JobStatus.QUEUED:
-        raise InvalidTransition("Only queued jobs can be processed.")
-    transition(job, JobStatus.PROCESSING, actor=actor)
-    try:
-        with job.document.file.open("rb") as uploaded:
-            raw = uploaded.read()
-        if job.document.file_type == "csv":
-            extracted = _from_csv(raw)
-        elif job.document.file_type == "xlsx":
-            extracted = _from_xlsx(raw)
-        elif job.document.file_type == "pdf":
-            extracted = _from_text(raw)
-        else:
-            extracted = {}
-        fields = {name: _validate(name, extracted.get(name, _field())) for name in FIELD_NAMES}
+def _start_extraction(job, actor):
+    with transaction.atomic():
+        job = ProcessingJob.objects.select_for_update().select_related("document").get(pk=job.pk)
+        if job.status != JobStatus.QUEUED:
+            raise InvalidTransition("Only queued jobs can be processed.")
+        return transition(job, JobStatus.PROCESSING, actor=actor)
+
+
+def _save_extraction(job, fields, actor):
+    with transaction.atomic():
+        job = ProcessingJob.objects.select_for_update().select_related("document").get(pk=job.pk)
         invoice = fields["invoice_number"]
         if invoice["normalized_value"]:
             duplicate = ExtractedField.objects.filter(
-                name=ExtractedField.Name.INVOICE_NUMBER, normalized_value=invoice["normalized_value"]
+                job__document__owner=job.document.owner,
+                name=ExtractedField.Name.INVOICE_NUMBER,
+                normalized_value=invoice["normalized_value"],
             ).exclude(job=job).exists()
             if duplicate:
                 invoice["state"] = ExtractionState.DUPLICATE
@@ -210,7 +218,26 @@ def extract_invoice_fields(job, actor=None):
         requires_review = any(item["state"] != ExtractionState.OK for item in fields.values())
         add_log(job, f"Extracted {len(fields)} invoice fields; {'review required' if requires_review else 'all fields validated'}.")
         return transition(job, JobStatus.NEEDS_REVIEW if requires_review else JobStatus.COMPLETED, actor=actor)
-    except Exception as exc:
+
+
+def _mark_extraction_failed(job, actor):
+    """Persist failure in a separate transaction even if extraction work rolled back."""
+    with transaction.atomic():
+        fresh_job = ProcessingJob.objects.select_for_update().get(pk=job.pk)
+        if fresh_job.status == JobStatus.PROCESSING:
+            transition(fresh_job, JobStatus.FAILED, actor=actor, error="Extraction failed safely; see server logs.")
+
+
+def extract_invoice_fields(job, actor=None):
+    """Extract one invoice record and leave ambiguous results in needs_review."""
+    job = _start_extraction(job, actor)
+    try:
+        with job.document.file.open("rb") as uploaded:
+            raw = uploaded.read()
+        extracted = _extract_fields(job.document, raw)
+        fields = {name: _validate(name, extracted.get(name, _field())) for name in FIELD_NAMES}
+        return _save_extraction(job, fields, actor)
+    except Exception:
         logger.exception("Extraction failed for job %s", job.pk)
-        transition(job, JobStatus.FAILED, actor=actor, error="Extraction failed safely; see server logs.")
+        _mark_extraction_failed(job, actor)
         raise
