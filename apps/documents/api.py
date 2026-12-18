@@ -12,7 +12,12 @@ from .models import Document
 from .selectors import documents_visible_to
 from .services import DuplicateDocumentError, create_document
 from .validators import UploadValidationError
-from apps.processing.services import InvalidTransition, extract_invoice_fields
+from apps.processing.services import (
+    EXTRACTION_FAILED_MESSAGE,
+    ExtractionError,
+    InvalidTransition,
+    extract_or_retry,
+)
 
 
 class DocumentSerializer(serializers.ModelSerializer):
@@ -63,9 +68,16 @@ class DocumentExtractView(APIView):
         if not job:
             return Response({"detail": "No processing job exists for this document."}, status=409)
         try:
-            job = extract_invoice_fields(job, actor=request.user)
+            job = extract_or_retry(job, actor=request.user)
         except InvalidTransition as exc:
-            return Response({"detail": str(exc)}, status=409)
+            return Response({"code": "invalid_transition", "detail": str(exc)}, status=409)
+        except ExtractionError:
+            job.refresh_from_db(fields=["status"])
+            return Response(
+                {"code": "extraction_failed", "detail": EXTRACTION_FAILED_MESSAGE,
+                 "document_id": str(document.pk), "job_id": job.pk, "status": job.status},
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
         return Response({"document_id": str(document.pk), "job_id": job.pk, "status": job.status,
                          "fields": [{"name": f.name, "value": f.value, "normalized_value": f.normalized_value,
                                      "confidence": str(f.confidence), "state": f.state, "source": f.source}

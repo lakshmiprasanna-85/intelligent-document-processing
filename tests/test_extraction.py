@@ -9,7 +9,7 @@ from openpyxl import Workbook
 
 from apps.documents.services import create_document
 from apps.processing.models import ExtractionState, JobStatus
-from apps.processing.services import InvalidTransition, extract_invoice_fields
+from apps.processing.services import ExtractionError, InvalidTransition, extract_invoice_fields
 
 
 pytestmark = pytest.mark.django_db
@@ -112,10 +112,11 @@ def test_non_queued_job_cannot_be_extracted(uploader):
 def test_failure_status_and_log_persist_after_extraction_error(uploader, monkeypatch):
     document = create_csv(uploader, "invoice_number,customer_name,invoice_date,total_amount\nINV-FAIL,Acme,2026-01-01,1\n")
     monkeypatch.setattr("apps.processing.services._extract_fields", lambda *_: (_ for _ in ()).throw(RuntimeError("boom")))
-    with pytest.raises(RuntimeError, match="boom"):
+    with pytest.raises(ExtractionError):
         extract_invoice_fields(document.jobs.first())
     job = document.jobs.get()
     assert job.status == JobStatus.FAILED
+    assert "Extraction failed" in job.error_message
     assert job.logs.filter(level="error").exists()
 
 

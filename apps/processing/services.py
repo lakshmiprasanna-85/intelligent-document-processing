@@ -33,6 +33,17 @@ class InvalidTransition(Exception):
     pass
 
 
+class ExtractionError(Exception):
+    """The stored file could not be read. The job has already been marked failed."""
+
+
+# Shown to people, so it must not leak paths or stack traces.
+EXTRACTION_FAILED_MESSAGE = (
+    "Extraction failed: the document could not be read. "
+    "It may be corrupt, password protected or unsupported."
+)
+
+
 def add_log(job, message, level=JobLog.Level.INFO):
     return JobLog.objects.create(job=job, level=level, message=message[:500])
 
@@ -272,11 +283,15 @@ def _mark_extraction_failed(job, actor):
     with transaction.atomic():
         fresh_job = ProcessingJob.objects.select_for_update().get(pk=job.pk)
         if fresh_job.status == JobStatus.PROCESSING:
-            transition(fresh_job, JobStatus.FAILED, actor=actor, error="Extraction failed safely; see server logs.")
+            transition(fresh_job, JobStatus.FAILED, actor=actor, error=EXTRACTION_FAILED_MESSAGE)
 
 
 def extract_invoice_fields(job, actor=None):
-    """Extract one invoice record and leave ambiguous results in needs_review."""
+    """Extract one invoice record and leave ambiguous results in needs_review.
+
+    Raises ExtractionError (after recording the failed status) when the file
+    cannot be read, so callers never surface an unhandled 500.
+    """
     job = _start_extraction(job, actor)
     try:
         with job.document.file.open("rb") as uploaded:
@@ -284,7 +299,14 @@ def extract_invoice_fields(job, actor=None):
         extracted = _extract_fields(job.document, raw)
         fields = {name: _validate(name, extracted.get(name, _field())) for name in FIELD_NAMES}
         return _save_extraction(job, fields, actor)
-    except Exception:
+    except Exception as exc:
         logger.exception("Extraction failed for job %s", job.pk)
         _mark_extraction_failed(job, actor)
-        raise
+        raise ExtractionError(EXTRACTION_FAILED_MESSAGE) from exc
+
+
+def extract_or_retry(job, actor=None):
+    """Extract, first re-queueing a failed job so a bad file can be retried."""
+    if job.status == JobStatus.FAILED:
+        job = transition(job, JobStatus.QUEUED, actor=actor)
+    return extract_invoice_fields(job, actor=actor)

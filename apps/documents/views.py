@@ -10,7 +10,12 @@ from apps.audit.services import record_event
 from .selectors import documents_visible_to
 from .services import create_document
 from .validators import UploadValidationError
-from apps.processing.services import InvalidTransition, extract_invoice_fields
+from apps.processing.services import (
+    EXTRACTION_FAILED_MESSAGE,
+    ExtractionError,
+    InvalidTransition,
+    extract_or_retry,
+)
 
 
 @login_required
@@ -52,9 +57,11 @@ def document_extract(request, pk):
         messages.error(request, "No processing job exists for this document.")
         return redirect("document_detail", pk=document.pk)
     try:
-        extract_invoice_fields(job, actor=request.user)
+        extract_or_retry(job, actor=request.user)
     except InvalidTransition as exc:
         messages.error(request, str(exc))
+    except ExtractionError:
+        messages.error(request, EXTRACTION_FAILED_MESSAGE)
     else:
         messages.success(request, "Extraction completed. Review flagged fields before using the data.")
     return redirect("document_detail", pk=document.pk)
