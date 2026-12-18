@@ -3,7 +3,6 @@
 {% block content %}
 <h1>Review extracted fields</h1>
 <p><a href="{% url 'document_detail' document.pk %}">&larr; Back to {{ document.original_name }}</a></p>
-{% for message in messages %}<p class="message {{ message.tags }}">{{ message }}</p>{% endfor %}
 <form method="post">
   {% csrf_token %}
   <table>
