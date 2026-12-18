@@ -3,12 +3,11 @@ import csv
 import io
 import logging
 import re
-import zipfile
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from xml.etree import ElementTree
 
 import pymupdf
+from openpyxl import load_workbook
 
 from django.db import transaction
 from django.utils import timezone
@@ -17,9 +16,17 @@ from apps.audit.models import AuditEvent
 from apps.audit.services import record_event
 
 from .models import ExtractedField, ExtractionState, JobLog, JobStatus, ProcessingJob
+from .ocr import OcrUnavailable, ocr_image, ocr_pdf
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
+
+# Confidence per source: a spreadsheet cell is authoritative, a PDF text layer is
+# reliable, and OCR always needs a human look, so it stays below the review threshold.
+SPREADSHEET_CONFIDENCE = Decimal("0.98")
+PDF_TEXT_CONFIDENCE = Decimal("0.72")
+OCR_CONFIDENCE = Decimal("0.55")
+OCR_MIN_TEXT_CHARS = 20
 
 
 class InvalidTransition(Exception):
@@ -82,68 +89,106 @@ def _clean(value):
 
 
 def _field(value="", confidence=0, state=ExtractionState.MISSING, source=""):
-    return {"value": _clean(value), "confidence": Decimal(str(confidence)), "state": state, "source": source}
+    # `normalized_value` is always present: `_save_extraction` reads it for every
+    # field, including ones that were not found at all.
+    return {
+        "value": _clean(value),
+        "normalized_value": "",
+        "confidence": Decimal(str(confidence)),
+        "state": state,
+        "source": source,
+    }
+
+
+def _cell_text(value):
+    """Turn a spreadsheet cell (number, date, None) into the text the validators expect."""
+    if value is None:
+        return ""
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def _from_rows(headers, values, label):
+    """Map the first data row onto invoice fields using the header aliases."""
+    row = {_clean(header): _cell_text(value) for header, value in zip(headers, values) if header is not None}
+    result = {}
+    for name, aliases in HEADER_ALIASES.items():
+        key = next((key for key in row if key.lower() in aliases), None)
+        if key and row[key]:
+            result[name] = _field(row[key], SPREADSHEET_CONFIDENCE, ExtractionState.OK, source=f"{label} column '{key}'")
+    return result
 
 
 def _from_csv(raw):
     text = raw.decode("utf-8-sig", errors="replace")
-    rows = list(csv.DictReader(io.StringIO(text)))
-    if not rows:
+    reader = csv.reader(io.StringIO(text))
+    headers, values = next(reader, None), next(reader, None)
+    if not headers or not values:
         return {}
-    row = rows[0]
-    result = {}
-    for name, aliases in HEADER_ALIASES.items():
-        key = next((key for key in row if _clean(key).lower() in aliases), None)
-        if key and _clean(row.get(key)):
-            result[name] = _field(row[key], .98, ExtractionState.OK, source=f"CSV column '{key}'")
-    return result
+    return _from_rows(headers, values, "CSV")
 
 
 def _from_xlsx(raw):
-    """Read the first worksheet without executing formulas or accepting XML entities."""
-    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-        names = set(archive.namelist())
-        sheet = next((name for name in sorted(names) if name.startswith("xl/worksheets/sheet") and name.endswith(".xml")), None)
-        if not sheet:
+    """Read the first worksheet with openpyxl; formulas are never evaluated (data_only=True)."""
+    workbook = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+    try:
+        sheet = workbook.worksheets[0] if workbook.worksheets else None
+        if sheet is None:
             return {}
-        shared = []
-        if "xl/sharedStrings.xml" in names:
-            root = ElementTree.fromstring(archive.read("xl/sharedStrings.xml"))
-            shared = ["".join(node.itertext()) for node in root.findall("{*}si")]
-        root = ElementTree.fromstring(archive.read(sheet))
-        rows = []
-        for row in root.findall(".//{*}row"):
-            values = []
-            for cell in row.findall("{*}c"):
-                value = cell.findtext("{*}v", default="")
-                if cell.get("t") == "s" and value.isdigit() and int(value) < len(shared):
-                    value = shared[int(value)]
-                values.append(value)
-            rows.append(values)
-    if len(rows) < 2:
+        rows = sheet.iter_rows(values_only=True, max_row=2)
+        headers, values = next(rows, None), next(rows, None)
+    finally:
+        workbook.close()
+    if not headers or not values:
         return {}
-    headers, values = rows[0], rows[1]
-    return _from_csv((",".join(headers) + "\n" + ",".join(values)).encode())
+    return _from_rows(headers, values, "Excel")
+
+
+INVOICE_PATTERNS = {
+    # Requiring an explicit number/no/# label prevents `Invoice Date` from
+    # being mistaken for an invoice number.
+    "invoice_number": r"(?:invoice\s*(?:number|no\.?|#))[\s:#-]*([A-Z0-9][A-Z0-9/_-]{1,99})",
+    "customer_name": r"(?:bill\s*to|customer|client)[\s:]+([^\r\n]{2,80})",
+    "invoice_date": r"(?:invoice\s*date|date)[\s:]+(\d{1,4}[/-]\d{1,2}[/-]\d{1,4})",
+    "total_amount": r"(?:grand\s*total|total\s*(?:amount|due)?)[\s:₹$]*([0-9][0-9,]*(?:\.\d{1,2})?)",
+}
+
+
+def _parse_invoice_text(text, source, confidence):
+    result = {}
+    for name, pattern in INVOICE_PATTERNS.items():
+        match = re.search(pattern, text, flags=re.I)
+        if match:
+            result[name] = _field(match.group(1), confidence, ExtractionState.OK, source=source)
+    return result
 
 
 def _from_pdf(raw):
-    """Extract text from a PDF without OCR; scanned files safely fall through to review."""
+    """Use the PDF text layer, and OCR the page only when the file is a scan."""
     with pymupdf.open(stream=raw, filetype="pdf") as pdf:
         text = "\n".join(page.get_text("text") for page in pdf)
-    patterns = {
-        # Requiring an explicit number/no/# label prevents `Invoice Date` from
-        # being mistaken for an invoice number.
-        "invoice_number": r"(?:invoice\s*(?:number|no\.?|#))[\s:#-]*([A-Z0-9][A-Z0-9/_-]{1,99})",
-        "customer_name": r"(?:bill\s*to|customer|client)[\s:]+([^\r\n]{2,80})",
-        "invoice_date": r"(?:invoice\s*date|date)[\s:]+(\d{1,4}[/-]\d{1,2}[/-]\d{1,4})",
-        "total_amount": r"(?:grand\s*total|total\s*(?:amount|due)?)[\s:₹$]*([0-9][0-9,]*(?:\.\d{1,2})?)",
-    }
-    result = {}
-    for name, pattern in patterns.items():
-        match = re.search(pattern, text, flags=re.I)
-        if match:
-            result[name] = _field(match.group(1), .72, ExtractionState.OK, source="PyMuPDF text")
-    return result
+    if len(text.strip()) >= OCR_MIN_TEXT_CHARS:
+        return _parse_invoice_text(text, "PyMuPDF text", PDF_TEXT_CONFIDENCE)
+    try:
+        ocr_text = ocr_pdf(raw)
+    except OcrUnavailable:
+        logger.warning("PDF has no text layer and OCR is unavailable; leaving fields for review.")
+        return {}
+    return _parse_invoice_text(ocr_text, "Tesseract OCR", OCR_CONFIDENCE)
+
+
+def _from_image(raw):
+    try:
+        text = ocr_image(raw)
+    except OcrUnavailable:
+        logger.warning("OCR is unavailable; leaving image fields for review.")
+        return {}
+    return _parse_invoice_text(text, "Tesseract OCR", OCR_CONFIDENCE)
 
 
 def _extract_fields(document, raw):
@@ -153,6 +198,8 @@ def _extract_fields(document, raw):
         return _from_xlsx(raw)
     if document.file_type == "pdf":
         return _from_pdf(raw)
+    if document.file_type == "image":
+        return _from_image(raw)
     return {}
 
 

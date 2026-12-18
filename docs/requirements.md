@@ -10,6 +10,18 @@
 
 Limit: `MAX_UPLOAD_SIZE_MB` (default 10 MB). Empty files, renamed files and duplicates (same SHA-256 for the same user) are rejected.
 
+## Reading each type
+
+| Type | Reader | Confidence |
+|---|---|---|
+| CSV | `csv` module, first data row | 0.98 |
+| Excel | openpyxl (`data_only=True`, formulas never evaluated) | 0.98 |
+| PDF with a text layer | PyMuPDF text, label patterns | 0.72 |
+| Scanned PDF (no text layer) | Tesseract OCR on rendered pages | 0.55 |
+| Image (`.png`, `.jpg`) | Tesseract OCR | 0.55 |
+
+OCR sits below the 0.8 review threshold, so an OCR result is never auto-completed. Tesseract is optional at runtime: without the binary the fields stay missing and the job goes to review.
+
 ## Extraction fields (implemented in Week 2)
 | Field | Type | Required | Validation |
 |---|---|---|---|
