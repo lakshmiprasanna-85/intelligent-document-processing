@@ -26,6 +26,10 @@ python -m pytest
 
 Queued documents can be processed through the detail-page **Extract invoice fields** action or `POST /api/documents/<id>/extract/`. CSV and `.xlsx` files use their first data row; text-based PDFs use conservative labels. Images and scanned PDFs are flagged for review rather than returning invented data. Each field records its source, confidence, normalized value and state (`ok`, `low_confidence`, `missing`, `malformed`, `duplicate`).
 
+## Review and corrections
+
+Jobs in `needs_review` show a **Review and correct fields** link on the detail page (`/documents/<id>/jobs/<job>/review/`). Corrections are re-validated with the same rules as extraction, stored at confidence `1.000` with source `Manual review`, and the job only moves to `completed` once invoice number, customer name and invoice date are no longer missing, malformed or duplicated. Corrections can be saved without completing, and each save is logged on the job and written to the audit log.
+
 ## API
 - `GET/POST /api/documents/` (multipart field `file`)
 - `GET /api/documents/<id>/` and `/download/`
