@@ -1,10 +1,11 @@
 import io
-import zipfile
+from datetime import date
 
 import pymupdf
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from openpyxl import Workbook
 
 from apps.documents.services import create_document
 from apps.processing.models import ExtractionState, JobStatus
@@ -24,20 +25,14 @@ def create_csv(user, text):
 
 
 def create_xlsx(user):
-    """Small valid workbook with shared strings, sufficient to exercise our reader."""
-    shared = ["invoice_number", "customer_name", "invoice_date", "total_amount", "INV-XL-1", "Acme", "2026-01-01", "45.25"]
-    worksheet = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + "".join(
-        '<row r="%s">%s</row>' % (row, "".join(f'<c r="{col}{row}" t="s"><v>{index}</v></c>' for col, index in zip("ABCD", indexes)))
-        for row, indexes in ((1, range(4)), (2, range(4, 8)))
-    ) + '</sheetData></worksheet>'
-    shared_xml = '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + "".join(f"<si><t>{value}</t></si>" for value in shared) + "</sst>"
-    raw = io.BytesIO()
-    with zipfile.ZipFile(raw, "w") as archive:
-        archive.writestr("[Content_Types].xml", "<Types/>")
-        archive.writestr("xl/workbook.xml", "<workbook/>")
-        archive.writestr("xl/sharedStrings.xml", shared_xml)
-        archive.writestr("xl/worksheets/sheet1.xml", worksheet)
-    return create_document(user, SimpleUploadedFile("invoice.xlsx", raw.getvalue()))
+    """A real workbook, so the openpyxl reader is exercised on real files (dates and numbers included)."""
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(["invoice_number", "customer_name", "invoice_date", "total_amount"])
+    sheet.append(["INV-XL-1", "Acme", date(2026, 1, 1), 45.25])
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    return create_document(user, SimpleUploadedFile("invoice.xlsx", buffer.getvalue()))
 
 
 def create_pdf(user, text):

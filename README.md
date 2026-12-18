@@ -37,3 +37,20 @@ Queued documents can be processed through the detail-page **Extract invoice fiel
 
 ## Security
 Private storage outside web root, magic-byte validation, SHA-256 duplicate detection, per-owner access (404 for others), audit log, secrets only in `.env`.
+
+## Week 3: scans, spreadsheets and evaluation
+
+- `.xlsx` is read with **openpyxl** (`data_only=True`, so formulas are never executed and an uncached formula cell counts as missing). Typed cells are normalized: a real date becomes `YYYY-MM-DD`, a number becomes a two-decimal amount.
+- A PDF with a text layer is read with PyMuPDF at 0.72 confidence.
+- A scanned PDF (no text layer) or an uploaded `.png`/`.jpg` is read with **Tesseract OCR** at 0.55 confidence, below the 0.8 review threshold, so OCR output always goes to `needs_review`.
+- Tesseract is optional at runtime: without the binary extraction still succeeds and the fields are left for a reviewer.
+
+Install Tesseract with `sudo apt-get install tesseract-ocr` (Debian/Ubuntu) or the [Windows installer](https://github.com/UB-Mannheim/tesseract/wiki).
+
+`evaluation/cases.py` holds six documents - CSV, Excel, digital PDF, scanned PDF, PNG and one deliberately broken invoice - each with the values a correct extraction must produce. Cases are built at run time, so no binary fixtures are committed. Run them with:
+
+```
+python scripts/run_evaluation.py
+```
+
+It prints a score per case and exits non-zero on a mismatch; the same set runs under pytest as `tests/test_evaluation.py`.
