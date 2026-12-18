@@ -11,7 +11,7 @@
     <dt>SHA-256</dt><dd><code>{{ document.sha256 }}</code></dd>
   </dl>
   <p><a href="{% url 'document_download' document.pk %}">Download original</a></p>
-  {% with job=jobs.0 %}{% if job.status == 'queued' %}<form method="post" action="{% url 'document_extract' document.pk %}">{% csrf_token %}<button type="submit">Extract invoice fields</button></form>{% endif %}{% endwith %}
+  {% with job=jobs.0 %}{% if job.status == 'queued' %}<form method="post" action="{% url 'document_extract' document.pk %}">{% csrf_token %}<button type="submit">Extract invoice fields</button></form>{% elif job.status == 'failed' %}<form method="post" action="{% url 'document_extract' document.pk %}">{% csrf_token %}<button type="submit">Retry extraction</button></form>{% endif %}{% endwith %}
 </div>
 <h2>Processing history</h2>
 {% for job in jobs %}

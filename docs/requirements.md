@@ -23,6 +23,8 @@ Each extracted value will carry a confidence (0-1) and a state: `ok`, `low_confi
 ## Processing states
 queued -> processing -> needs_review | completed | failed; failed -> queued (retry, max 3 attempts); queued/needs_review -> cancelled.
 
+A file that cannot be read (corrupt, truncated, password protected) moves the job to `failed` with an `Extraction failed` message instead of raising a 500. The detail page shows the message and a **Retry extraction** button, and the API answers `422` with `{"code": "extraction_failed"}`.
+
 ## Roles
 See `role_permission_matrix.md`.
 
