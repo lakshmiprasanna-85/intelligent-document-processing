@@ -8,7 +8,7 @@ A Django + Django REST Framework platform that accepts PDF, CSV, Excel and image
 |---|---|---|
 | 1 | Requirements, secure uploads, processing-job foundation | Done |
 | 2 | Text extraction, OCR, validation, review screen, evaluation set | Done |
-| 3 | Excel/PDF reports, background and scheduled jobs | Planned |
+| 3 | Excel/PDF reports, background and scheduled jobs | In progress (Excel report done) |
 | 4 | Accuracy evaluation, security review, release | Planned |
 
 ## Setup (Windows)
@@ -68,6 +68,16 @@ A file that cannot be read (corrupt, password protected) ends as a `failed` job 
 
 **Review and corrections.** Jobs in `needs_review` show a **Review and correct fields** link (`/documents/<id>/jobs/<job>/review/`). Corrections are re-validated with the same rules as extraction, stored at confidence 1.000 with source `Manual review`, and the job only becomes `completed` once invoice number, customer name and invoice date are valid and not duplicated. Each save is logged on the job and in the audit log.
 
+### Week 3: reports
+
+The **Reports** page generates a formatted Excel workbook (`.xlsx`, built with openpyxl) from the documents you can see.
+
+- **Summary** sheet: generation time, who generated it, number of documents, number of completed invoices, total amount, and a count of documents per job status.
+- **Invoices** sheet: one row per *completed* (validated) job with document, owner, invoice number, customer, invoice date, total amount, lowest field confidence and reader. Dates and amounts are real Excel date and number cells, taken from the normalized (and reviewer-corrected) values.
+- Jobs that are still queued, in review or failed are counted in the summary but never listed as invoices.
+- Text from documents is always stored as text, so a value such as `=HYPERLINK(...)` can never run as a formula.
+- Reports are stored in private storage with a checksum and size. Uploaders, Reviewers and Admins can generate one; you can only download your own, and Admins can download any. Generating and downloading are written to the audit log.
+
 ### Installing Tesseract (optional)
 
 Tesseract is optional at runtime: without it, extraction still works and scanned files go to review. To read scans:
@@ -82,6 +92,7 @@ Without Tesseract, the three OCR tests are skipped (101 passed, 3 skipped); with
 - `GET/POST /api/documents/` (multipart field `file`)
 - `GET /api/documents/<id>/` and `/download/`
 - `POST /api/documents/<id>/extract/`
+- `GET/POST /api/reports/` (POST creates an Excel report), `GET /api/reports/<id>/download/`
 - `GET /api/accounts/me/`
 
 ## Documentation
@@ -96,4 +107,4 @@ Private storage outside the web root, magic-byte validation, SHA-256 duplicate d
 
 - CSV and Excel extraction reads only the first data row.
 - Extraction rules (header aliases and PDF label patterns) are defined in code, not yet configurable.
-- Reports and scheduled jobs are planned for Week 3.
+- PDF reports and scheduled/background jobs are still to come in Week 3.
