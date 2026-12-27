@@ -7,8 +7,9 @@ from django.views.decorators.http import require_POST
 from apps.audit.models import AuditEvent
 from apps.audit.services import record_event
 
+from .models import ReportFormat
 from .selectors import reports_visible_to
-from .services import generate_report
+from .services import UnsupportedFormat, generate_report
 
 
 @login_required
@@ -19,7 +20,11 @@ def report_list(request):
 @login_required
 @require_POST
 def report_create(request):
-    report = generate_report(request.user)
+    try:
+        report = generate_report(request.user, request.POST.get("format", ReportFormat.XLSX))
+    except UnsupportedFormat:
+        messages.error(request, "That report format is not supported.")
+        return redirect("report_list")
     messages.success(request, f"Report '{report.original_name}' generated with {report.record_count} completed invoice(s).")
     return redirect("report_list")
 

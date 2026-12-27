@@ -6,7 +6,8 @@
   <p>A report lists every <b>completed</b> (validated) invoice you can see, plus a summary of all your documents by status.</p>
   <form method="post" action="{% url 'report_create' %}">
     {% csrf_token %}
-    <button type="submit">Generate Excel report</button>
+    <button type="submit" name="format" value="xlsx">Generate Excel report</button>
+    <button type="submit" name="format" value="pdf">Generate PDF summary</button>
   </form>
 </div>
 <div class="card">

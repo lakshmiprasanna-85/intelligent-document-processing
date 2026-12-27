@@ -11,11 +11,12 @@ from apps.audit.services import record_event
 
 from .data import collect_report_data
 from .models import Report, ReportFormat
+from .pdf_writer import build_pdf
 from .writers import build_xlsx
 
 logger = logging.getLogger(__name__)
 
-WRITERS = {ReportFormat.XLSX: build_xlsx}
+WRITERS = {ReportFormat.XLSX: build_xlsx, ReportFormat.PDF: build_pdf}
 
 
 class UnsupportedFormat(Exception):
