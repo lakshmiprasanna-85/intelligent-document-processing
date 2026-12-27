@@ -8,7 +8,7 @@ A Django + Django REST Framework platform that accepts PDF, CSV, Excel and image
 |---|---|---|
 | 1 | Requirements, secure uploads, processing-job foundation | Done |
 | 2 | Text extraction, OCR, validation, review screen, evaluation set | Done |
-| 3 | Excel/PDF reports, background and scheduled jobs | In progress (Excel report done) |
+| 3 | Excel/PDF reports, background and scheduled jobs | In progress (Excel and PDF reports done) |
 | 4 | Accuracy evaluation, security review, release | Planned |
 
 ## Setup (Windows)
@@ -70,7 +70,7 @@ A file that cannot be read (corrupt, password protected) ends as a `failed` job 
 
 ### Week 3: reports
 
-The **Reports** page generates a formatted Excel workbook (`.xlsx`, built with openpyxl) from the documents you can see.
+The **Reports** page generates a formatted Excel workbook (`.xlsx`, built with openpyxl) or a PDF summary (`.pdf`, built with ReportLab) from the documents you can see. Both formats are built from the same data, so the numbers always match. The PDF has a title block, a count of documents per job status, a table of completed invoices and "Page X of Y" numbering; text from documents is escaped, so it prints literally.
 
 - **Summary** sheet: generation time, who generated it, number of documents, number of completed invoices, total amount, and a count of documents per job status.
 - **Invoices** sheet: one row per *completed* (validated) job with document, owner, invoice number, customer, invoice date, total amount, lowest field confidence and reader. Dates and amounts are real Excel date and number cells, taken from the normalized (and reviewer-corrected) values.
@@ -92,7 +92,7 @@ Without Tesseract, the three OCR tests are skipped (101 passed, 3 skipped); with
 - `GET/POST /api/documents/` (multipart field `file`)
 - `GET /api/documents/<id>/` and `/download/`
 - `POST /api/documents/<id>/extract/`
-- `GET/POST /api/reports/` (POST creates an Excel report), `GET /api/reports/<id>/download/`
+- `GET/POST /api/reports/` (POST creates a report; send `format` as `xlsx` (default) or `pdf`), `GET /api/reports/<id>/download/`
 - `GET /api/accounts/me/`
 
 ## Documentation
@@ -107,4 +107,5 @@ Private storage outside the web root, magic-byte validation, SHA-256 duplicate d
 
 - CSV and Excel extraction reads only the first data row.
 - Extraction rules (header aliases and PDF label patterns) are defined in code, not yet configurable.
-- PDF reports and scheduled/background jobs are still to come in Week 3.
+- Scheduled/background jobs are still to come in Week 3.
+- The PDF report uses the built-in PDF fonts, so characters outside Western European alphabets print as `?`.
