@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<h1>Reports</h1>
+<div class="card">
+  <p>A report lists every <b>completed</b> (validated) invoice you can see, plus a summary of all your documents by status.</p>
+  <form method="post" action="{% url 'report_create' %}">
+    {% csrf_token %}
+    <button type="submit">Generate Excel report</button>
+  </form>
+</div>
+<div class="card">
+{% if reports %}
+<table>
+  <thead><tr><th>File</th><th>Generated</th><th>Invoices</th><th>Size</th><th>By</th><th></th></tr></thead>
+  <tbody>
+  {% for report in reports %}
+  <tr>
+    <td>{{ report.original_name }}</td>
+    <td>{{ report.generated_at|date:"d M Y H:i" }}</td>
+    <td>{{ report.record_count }}</td>
+    <td>{{ report.size_bytes|filesizeformat }}</td>
+    <td>{{ report.owner.username }}</td>
+    <td><a href="{% url 'report_download' report.pk %}">Download</a></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No reports yet.</p>
+{% endif %}
+</div>
+{% endblock %}

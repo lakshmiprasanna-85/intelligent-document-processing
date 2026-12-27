@@ -14,6 +14,7 @@
     <a href="{% url 'dashboard' %}">Dashboard</a>
     <a href="{% url 'document_list' %}">Documents</a>
     <a href="{% url 'document_upload' %}">Upload</a>
+    <a href="{% url 'report_list' %}">Reports</a>
     {% block nav %}{% endblock %}
     {% if user.role == 'admin' %}<a href="{% url 'admin:index' %}">User admin</a>{% endif %}
   </nav>
