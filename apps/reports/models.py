@@ -10,6 +10,7 @@ from apps.documents.storage import get_private_storage
 
 class ReportFormat(models.TextChoices):
     XLSX = "xlsx", "Excel (.xlsx)"
+    PDF = "pdf", "PDF summary"
 
 
 def report_upload_path(instance, filename):
