@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Automation{% endblock %}
+{% block content %}
+<h1>Automation</h1>
+<div class="card">
+  <p>Processing mode: <b>{% if background %}background (Celery worker){% else %}inline (no Celery broker configured){% endif %}</b>.
+  Scheduled tasks run with your own permissions, so they only see documents you can see.</p>
+  <p><a href="{% url 'error_report' %}">View the error report</a></p>
+</div>
+
+<h2>Scheduled tasks</h2>
+<div class="card">
+{% if tasks %}
+<table>
+  <thead><tr><th>Name</th><th>Task</th><th>Runs</th><th>Next run</th><th>Last run</th><th>Owner</th><th></th></tr></thead>
+  <tbody>
+  {% for task in tasks %}
+  <tr>
+    <td>{{ task.name }}{% if not task.enabled %} <em>(paused)</em>{% endif %}</td>
+    <td>{{ task.get_task_display }}{% if task.report_format %} ({{ task.get_report_format_display }}){% endif %}</td>
+    <td>{{ task.get_interval_minutes_display }}</td>
+    <td>{% if task.enabled %}{{ task.next_run_at|date:"d M Y H:i" }}{% else %}-{% endif %}</td>
+    <td>{{ task.last_run_at|date:"d M Y H:i"|default:"never" }}</td>
+    <td>{{ task.owner.username }}</td>
+    <td>
+      <form method="post" action="{% url 'task_run_now' task.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="link-button">Run now</button></form> |
+      <form method="post" action="{% url 'task_toggle' task.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="link-button">{% if task.enabled %}Pause{% else %}Resume{% endif %}</button></form> |
+      <form method="post" action="{% url 'task_delete' task.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="link-button">Delete</button></form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No scheduled tasks yet.</p>
+{% endif %}
+</div>
+
+<h2>New scheduled task</h2>
+<div class="card">
+  <form method="post" action="{% url 'task_create' %}" class="stack">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="button">Create scheduled task</button>
+  </form>
+  <p><small>Tasks are picked up by <code>python manage.py run_scheduled_tasks --loop</code> or by Celery beat.</small></p>
+</div>
+
+<h2>Run history</h2>
+<div class="card">
+{% if runs %}
+<table>
+  <thead><tr><th>Started</th><th>Task</th><th>By</th><th>Trigger</th><th>Status</th><th>Result</th></tr></thead>
+  <tbody>
+  {% for run in runs %}
+  <tr>
+    <td>{{ run.started_at|date:"d M Y H:i" }}</td>
+    <td>{{ run.get_task_display }}</td>
+    <td>{{ run.owner.username }}</td>
+    <td>{{ run.get_trigger_display }}</td>
+    <td>{{ run.get_status_display }}</td>
+    <td>{{ run.message }}{{ run.error }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>Nothing has run yet.</p>
+{% endif %}
+</div>
+{% endblock %}

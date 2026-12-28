@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Error report{% endblock %}
+{% block content %}
+<h1>Error report</h1>
+<div class="card">
+  <p>Documents whose processing failed, and scheduled task runs that failed. Failed documents are retried automatically up to 3 attempts, or you can use <b>Retry</b> on the document page.</p>
+  <p><a class="button secondary" href="{% url 'error_report_csv' %}">Download as CSV</a></p>
+</div>
+
+<h2>Failed documents</h2>
+<div class="card">
+{% if failed_jobs %}
+<table>
+  <thead><tr><th>Document</th><th>Owner</th><th>Attempts</th><th>Failed at</th><th>Error</th></tr></thead>
+  <tbody>
+  {% for job in failed_jobs %}
+  <tr>
+    <td><a href="{% url 'document_detail' job.document.pk %}">{{ job.document.original_name }}</a></td>
+    <td>{{ job.document.owner.username }}</td>
+    <td>{{ job.attempts }}</td>
+    <td>{{ job.finished_at|date:"d M Y H:i" }}</td>
+    <td>{{ job.error_message }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No failed documents. 🎉</p>
+{% endif %}
+</div>
+
+<h2>Failed task runs</h2>
+<div class="card">
+{% if failed_runs %}
+<table>
+  <thead><tr><th>Started</th><th>Task</th><th>By</th><th>Error</th></tr></thead>
+  <tbody>
+  {% for run in failed_runs %}
+  <tr><td>{{ run.started_at|date:"d M Y H:i" }}</td><td>{{ run.get_task_display }}</td><td>{{ run.owner.username }}</td><td>{{ run.error }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No failed task runs.</p>
+{% endif %}
+</div>
+{% endblock %}
