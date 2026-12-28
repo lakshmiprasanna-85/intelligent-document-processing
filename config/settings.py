@@ -184,10 +184,21 @@ RETRY_BACKOFF_MINUTES = int(env("RETRY_BACKOFF_MINUTES", "5"))
 # --------------------------------------------------------------------------
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
     CSRF_COOKIE_SECURE = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_REFERRER_POLICY = "same-origin"
+    SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
     X_FRAME_OPTIONS = "DENY"
+
+# Extra origins allowed to submit state-changing requests through a proxy or
+# custom domain, for example https://idp.example.com.
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
+
+# Only set when a reverse proxy terminates TLS and forwards X-Forwarded-Proto.
+if env_bool("TRUST_PROXY_HEADERS", False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Opt in only when the site is actually served over HTTPS (see deployment notes).
 if env_bool("HTTPS", False):

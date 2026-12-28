@@ -1,10 +1,15 @@
 """Run the evaluation set and print a score per case.
 
     python scripts/run_evaluation.py
+    python scripts/run_evaluation.py --json evaluation-report.json
+    python scripts/run_evaluation.py --min-accuracy 0.95
 
 Uses the in-memory test database and a temporary private-storage folder, so it
-never touches your development data. Exits non-zero when a case mismatches.
+never touches your development data. Exits non-zero when a case mismatches or
+the overall field accuracy is below the threshold.
 """
+import argparse
+import json
 import os
 import shutil
 import sys
@@ -24,13 +29,56 @@ from django.conf import settings  # noqa: E402
 from django.core.management import call_command  # noqa: E402
 
 from apps.accounts.models import User  # noqa: E402
-from evaluation.runner import report, run_cases, summary  # noqa: E402
+from evaluation.runner import (  # noqa: E402
+    MIN_FIELD_ACCURACY,
+    accuracy_by_field,
+    accuracy_by_reader,
+    overall_accuracy,
+    report,
+    run_cases,
+    summary,
+)
 
 # The pipeline logs every status change; the report is the interesting output here.
 logging.getLogger("apps").setLevel(logging.WARNING)
 
 
-def main():
+def _payload(results):
+    matched, checked = summary(results)
+    return {
+        "field_accuracy": {"matched": matched, "checked": checked, "share": overall_accuracy(results)},
+        "by_field": {name: {"matched": m, "checked": c} for name, (m, c) in accuracy_by_field(results).items()},
+        "by_reader": {kind: {"matched": m, "checked": c} for kind, (m, c) in accuracy_by_reader(results).items()},
+        "cases": [
+            {
+                "name": result.name,
+                "kind": result.kind,
+                "status": result.status,
+                "passed": result.passed,
+                "skipped": result.skipped,
+                "matched": result.matched,
+                "checked": result.checked,
+                "mismatches": [
+                    {"field": name, "expected": expected, "actual": actual}
+                    for name, expected, actual in result.mismatches
+                ],
+            }
+            for result in results
+        ],
+    }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Run the invoice-extraction evaluation set.")
+    parser.add_argument(
+        "--min-accuracy",
+        type=float,
+        default=MIN_FIELD_ACCURACY,
+        help=f"fail when overall field accuracy is below this share (default: {MIN_FIELD_ACCURACY})",
+    )
+    parser.add_argument("--json", dest="json_path", help="also write a machine-readable report to this path")
+    args = parser.parse_args(argv)
+
     storage_root = Path(tempfile.mkdtemp(prefix="idp-evaluation-"))
     settings.PRIVATE_STORAGE_ROOT = storage_root
     try:
@@ -42,8 +90,20 @@ def main():
 
     print(report(results))
     matched, checked = summary(results)
-    print(f"\nfield accuracy: {matched}/{checked} ({(matched / checked) if checked else 0:.0%})")
-    return 0 if all(result.passed for result in results) else 1
+    accuracy = overall_accuracy(results)
+    print(f"\nfield accuracy: {matched}/{checked} ({accuracy:.0%})")
+    print(f"release threshold: {args.min_accuracy:.0%}")
+
+    if args.json_path:
+        Path(args.json_path).write_text(json.dumps(_payload(results), indent=2), encoding="utf-8")
+        print(f"report written to {args.json_path}")
+
+    failed_cases = [result.name for result in results if result.mismatches]
+    if failed_cases:
+        print(f"failed cases: {', '.join(failed_cases)}")
+    if accuracy < args.min_accuracy:
+        print("FAILED: accuracy is below the release threshold.")
+    return 0 if not failed_cases and accuracy >= args.min_accuracy else 1
 
 
 if __name__ == "__main__":

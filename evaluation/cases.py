@@ -9,6 +9,7 @@ Expected values are compared against `ExtractedField.normalized_value`, so the
 set also pins the normalization rules (ISO dates, two-decimal amounts). An empty
 string means the field must not produce a usable value.
 """
+import csv
 import io
 from dataclasses import dataclass
 from datetime import date
@@ -38,6 +39,7 @@ class Case:
 
 
 CASES = (
+    # --- Clean documents, one per readable format -------------------------
     Case(
         name="csv-clean",
         kind="csv",
@@ -112,6 +114,82 @@ CASES = (
         expected_status="needs_review",
         requires_ocr=True,
     ),
+    # --- Normalization the pipeline must get right ------------------------
+    Case(
+        name="csv-date-dmy",
+        kind="csv",
+        rows=(
+            ("invoice_number", "customer_name", "invoice_date", "total_amount"),
+            ("INV-EVAL-7", "Delta Foods", "31/12/2025", "450.00"),
+        ),
+        expected={
+            "invoice_number": "INV-EVAL-7",
+            "customer_name": "Delta Foods",
+            "invoice_date": "2025-12-31",  # day-first date becomes ISO
+            "total_amount": "450.00",
+        },
+        expected_status="completed",
+    ),
+    Case(
+        name="csv-currency-total",
+        kind="csv",
+        rows=(
+            ("invoice_number", "customer_name", "invoice_date", "total_amount"),
+            ("INV-EVAL-8", "Echo Ltd", "2026-02-10", "₹1,250.75"),
+        ),
+        expected={
+            "invoice_number": "INV-EVAL-8",
+            "customer_name": "Echo Ltd",
+            "invoice_date": "2026-02-10",
+            "total_amount": "1250.75",  # currency symbol and thousands separator removed
+        },
+        expected_status="completed",
+    ),
+    Case(
+        name="csv-zero-total",
+        kind="csv",
+        rows=(
+            ("invoice_number", "customer_name", "invoice_date", "total_amount"),
+            ("INV-EVAL-11", "Hotel Co", "2026-02-12", "0"),
+        ),
+        expected={
+            "invoice_number": "INV-EVAL-11",
+            "customer_name": "Hotel Co",
+            "invoice_date": "2026-02-12",
+            "total_amount": "0.00",  # zero is a valid amount
+        },
+        expected_status="completed",
+    ),
+    Case(
+        name="csv-unicode-name",
+        kind="csv",
+        rows=(
+            ("invoice_number", "customer_name", "invoice_date", "total_amount"),
+            ("INV-EVAL-12", "Café Ünïcode", "2026-02-13", "75.25"),
+        ),
+        expected={
+            "invoice_number": "INV-EVAL-12",
+            "customer_name": "Café Ünïcode",
+            "invoice_date": "2026-02-13",
+            "total_amount": "75.25",
+        },
+        expected_status="completed",
+    ),
+    Case(
+        name="pdf-currency-total",
+        kind="pdf",
+        lines=INVOICE_TEXT.format(
+            number="INV-EVAL-14", customer="Juliet Imports", invoice_date="15/02/2026", total="₹2,310.75"
+        ),
+        expected={
+            "invoice_number": "INV-EVAL-14",
+            "customer_name": "Juliet Imports",
+            "invoice_date": "2026-02-15",
+            "total_amount": "2310.75",
+        },
+        expected_status="needs_review",
+    ),
+    # --- Defects that must be flagged, never invented ---------------------
     Case(
         name="csv-defects",
         kind="csv",
@@ -127,12 +205,75 @@ CASES = (
         },
         expected_status="needs_review",
     ),
+    Case(
+        name="csv-negative-total",
+        kind="csv",
+        rows=(
+            ("invoice_number", "customer_name", "invoice_date", "total_amount"),
+            ("INV-EVAL-9", "Foxtrot Ltd", "2026-02-11", "-50.00"),
+        ),
+        expected={
+            "invoice_number": "INV-EVAL-9",
+            "customer_name": "Foxtrot Ltd",
+            "invoice_date": "2026-02-11",
+            "total_amount": "",  # negative amounts are rejected
+        },
+        expected_status="needs_review",
+    ),
+    Case(
+        name="csv-future-date",
+        kind="csv",
+        rows=(
+            ("invoice_number", "customer_name", "invoice_date", "total_amount"),
+            ("INV-EVAL-10", "Golf Ltd", "2099-01-01", "10.00"),
+        ),
+        expected={
+            "invoice_number": "INV-EVAL-10",
+            "customer_name": "Golf Ltd",
+            "invoice_date": "",  # a future invoice date is rejected
+            "total_amount": "10.00",
+        },
+        expected_status="needs_review",
+    ),
+    Case(
+        name="csv-missing-total",
+        kind="csv",
+        rows=(
+            ("invoice_number", "customer_name", "invoice_date", "total_amount"),
+            ("INV-EVAL-15", "Kilo Ltd", "2026-02-15", ""),
+        ),
+        expected={
+            "invoice_number": "INV-EVAL-15",
+            "customer_name": "Kilo Ltd",
+            "invoice_date": "2026-02-15",
+            "total_amount": "",  # optional field, but its absence still needs review
+        },
+        expected_status="needs_review",
+    ),
+    Case(
+        name="xlsx-formula-cells",
+        kind="xlsx",
+        rows=(
+            ("invoice_number", "customer_name", "invoice_date", "total_amount"),
+            ("INV-EVAL-13", "Mike Ltd", "2026-02-14", "=1+1"),
+        ),
+        expected={
+            "invoice_number": "INV-EVAL-13",
+            "customer_name": "Mike Ltd",
+            "invoice_date": "2026-02-14",
+            "total_amount": "",  # a formula is never evaluated
+        },
+        expected_status="needs_review",
+    ),
 )
 
 
 def _csv_bytes(rows):
-    text = "\n".join(",".join(str(cell) for cell in row) for row in rows) + "\n"
-    return "invoice.csv", text.encode(), "text/csv"
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    for row in rows:
+        writer.writerow(row)
+    return "invoice.csv", buffer.getvalue().encode(), "text/csv"
 
 
 def _xlsx_bytes(rows):

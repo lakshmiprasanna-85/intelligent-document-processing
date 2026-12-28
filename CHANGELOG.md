@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to the Intelligent Document Processing platform are
+recorded here. The project follows a four-week delivery plan; each week is a
+release milestone.
+
+## [1.0.0] - 2026-12-28
+
+First release. Weeks 1 to 4 are complete.
+
+### Week 4 - accuracy, security and release
+
+- Expanded the accuracy evaluation set from 6 to 15 cases across CSV, Excel,
+  digital PDF, scanned PDF and PNG, covering currency symbols, day-first
+  dates, zero and negative amounts, future dates, Unicode names, missing
+  optional fields and formula cells.
+- Added per-field and per-reader accuracy reporting, plus a 95% release gate
+  enforced by `scripts/run_evaluation.py` and `tests/test_evaluation.py`.
+- Added `--json` and `--min-accuracy` options to the evaluation script.
+- Currency symbols are now stripped from amounts, and the PDF total pattern
+  tolerates any short separator between the label and the number.
+- Hardened production settings: `HttpOnly` and `SameSite=Lax` session cookies,
+  `Cross-Origin-Opener-Policy`, `CSRF_TRUSTED_ORIGINS`, and an opt-in
+  `SECURE_PROXY_SSL_HEADER` for reverse proxies.
+- Added `tests/test_security.py` (deploy check, security headers, CSRF, cookie
+  flags, XSS escaping, private storage, path traversal, open redirect) and
+  `docs/security_review.md`.
+- Added `docs/deployment.md`, `CHANGELOG.md`, a CI workflow and the `1.0.0`
+  version number.
+
+### Week 3 - reports, background and scheduled jobs
+
+- Excel and PDF reports with a shared data model and permission-checked
+  downloads.
+- Background processing with optional Celery and Redis, inline fallback.
+- Scheduled tasks, run history, automatic retries with back-off, an Automation
+  page and an error report with CSV download.
+
+### Week 2 - extraction, OCR and review
+
+- CSV, Excel, PDF text-layer and Tesseract OCR extraction.
+- Per-field confidence, states and normalization.
+- Review screen with corrections, re-validation and duplicate detection.
+- Evaluation set and pytest coverage for extraction failures.
+
+### Week 1 - foundation
+
+- Django project with Admin, Reviewer and Uploader roles.
+- Secure upload validation, private storage, duplicate detection and audit log.
+- Processing-job lifecycle with retries and status history.

@@ -87,6 +87,7 @@ def transition(job, new_status, actor=None, error=""):
 
 
 FIELD_NAMES = [field.value for field in ExtractedField.Name]
+_CURRENCY_SYMBOLS = re.compile(r"[₹$€£]")
 HEADER_ALIASES = {
     "invoice_number": {"invoice_number", "invoice no", "invoice_no", "invoice number", "invoice #"},
     "customer_name": {"customer_name", "customer", "customer name", "client", "bill to"},
@@ -166,7 +167,7 @@ INVOICE_PATTERNS = {
     "invoice_number": r"(?:invoice\s*(?:number|no\.?|#))[\s:#-]*([A-Z0-9][A-Z0-9/_-]{1,99})",
     "customer_name": r"(?:bill\s*to|customer|client)[\s:]+([^\r\n]{2,80})",
     "invoice_date": r"(?:invoice\s*date|date)[\s:]+(\d{1,4}[/-]\d{1,2}[/-]\d{1,4})",
-    "total_amount": r"(?:grand\s*total|total\s*(?:amount|due)?)[\s:₹$]*([0-9][0-9,]*(?:\.\d{1,2})?)",
+    "total_amount": r"(?:grand\s*total|total\s*(?:amount|due)?)[^\d\n]{0,12}([0-9][0-9,]*(?:\.\d{1,2})?)",
 }
 
 
@@ -236,7 +237,10 @@ def _validate(name, item):
             normalized = parsed.isoformat()
     elif name == "total_amount":
         try:
-            amount = Decimal(value.replace(",", ""))
+            # Spreadsheet cells often keep a currency symbol; drop it and the
+            # thousands separators before parsing. Anything else stays malformed.
+            cleaned = _CURRENCY_SYMBOLS.sub("", value).replace(",", "").strip()
+            amount = Decimal(cleaned)
             if amount < 0:
                 raise InvalidOperation
             normalized = f"{amount:.2f}"
