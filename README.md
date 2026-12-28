@@ -8,7 +8,7 @@ A Django + Django REST Framework platform that accepts PDF, CSV, Excel and image
 |---|---|---|
 | 1 | Requirements, secure uploads, processing-job foundation | Done |
 | 2 | Text extraction, OCR, validation, review screen, evaluation set | Done |
-| 3 | Excel/PDF reports, background and scheduled jobs | In progress (Excel and PDF reports done) |
+| 3 | Excel/PDF reports, background and scheduled jobs | Done |
 | 4 | Accuracy evaluation, security review, release | Planned |
 
 ## Setup (Windows)
@@ -87,11 +87,20 @@ Tesseract is optional at runtime: without it, extraction still works and scanned
 
 Without Tesseract, the three OCR tests are skipped (101 passed, 3 skipped); with it, all 104 run.
 
+### Week 3: background and scheduled jobs
+
+The **Automation** page shows scheduled tasks and the run history; the **Error report** (linked from it) lists failed documents and failed task runs, with a CSV download.
+
+- **Scheduled tasks** run every 15 minutes, hourly or daily, with their owner's permissions (an Uploader's task only sees that Uploader's documents). Two kinds: *process queued documents (and retry failed ones)* and *generate a report* (Excel or PDF). Each run is saved with its trigger, status, counts and a plain-language result; unexpected errors are logged in full but only a generic message is shown. Deleting a task keeps its history.
+- **Automatic retries:** a failed document is retried by the "process queued documents" task after a back-off of 5 minutes x the attempt number (`RETRY_BACKOFF_MINUTES`), up to 3 attempts in total. After that it stays failed and appears in the error report.
+- **Running the scheduler (no Redis needed):** `python manage.py run_scheduled_tasks --loop` checks every minute. Without `--loop` it checks once, so it also works from Windows Task Scheduler or cron.
+- **Celery + Redis (optional):** leave `CELERY_BROKER_URL` empty and everything runs inline in the request, as in Week 2. Set it (for example `redis://localhost:6379/0`) after `python -m pip install -r requirements-worker.txt`, and the Extract and Retry buttons queue the document for a worker instead. Start the worker with `celery -A config worker -l info` (add `--pool=solo` on Windows) and the scheduler with `celery -A config beat -l info`. Redis does not run natively on Windows; use Docker or WSL. If the broker cannot be reached, the app falls back to inline processing instead of leaving documents queued.
+
 ## API
 
 - `GET/POST /api/documents/` (multipart field `file`)
 - `GET /api/documents/<id>/` and `/download/`
-- `POST /api/documents/<id>/extract/`
+- `POST /api/documents/<id>/extract/` (returns 202 and the job id when background processing is on)
 - `GET/POST /api/reports/` (POST creates a report; send `format` as `xlsx` (default) or `pdf`), `GET /api/reports/<id>/download/`
 - `GET /api/accounts/me/`
 
@@ -107,5 +116,6 @@ Private storage outside the web root, magic-byte validation, SHA-256 duplicate d
 
 - CSV and Excel extraction reads only the first data row.
 - Extraction rules (header aliases and PDF label patterns) are defined in code, not yet configurable.
-- Scheduled/background jobs are still to come in Week 3.
+- Scheduled tasks are checked once a minute at best, and the Redis/Celery path needs Docker or WSL on Windows (the inline mode and `run_scheduled_tasks` do not).
+- In background mode the document page does not refresh by itself; reload it to see the new status.
 - The PDF report uses the built-in PDF fonts, so characters outside Western European alphabets print as `?`.
