@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     # Project apps
     "apps.accounts",
     "apps.audit",
+    "apps.automation",
     "apps.documents",
     "apps.processing",
     "apps.reports",
@@ -162,6 +163,21 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 _storage_root = Path(env("PRIVATE_STORAGE_ROOT", "private_storage"))
 PRIVATE_STORAGE_ROOT = _storage_root if _storage_root.is_absolute() else BASE_DIR / _storage_root
 MAX_UPLOAD_SIZE_BYTES = int(float(env("MAX_UPLOAD_SIZE_MB", "10")) * 1024 * 1024)
+
+# --------------------------------------------------------------------------
+# Background and scheduled jobs (Celery + Redis are optional)
+# --------------------------------------------------------------------------
+# With no CELERY_BROKER_URL everything runs inline, exactly as before. Set it
+# (for example redis://localhost:6379/0) and start a worker to process in the background.
+CELERY_BROKER_URL = env("CELERY_BROKER_URL")
+BACKGROUND_JOBS_ENABLED = bool(CELERY_BROKER_URL)
+CELERY_TASK_PUBLISH_RETRY_POLICY = {"max_retries": 1, "interval_start": 0, "interval_step": 0.2, "interval_max": 0.5}
+CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 2, "socket_timeout": 2}
+CELERY_BEAT_SCHEDULE = {
+    "run-due-scheduled-tasks": {"task": "apps.automation.tasks.run_due_tasks_task", "schedule": 60.0},
+}
+# A failed job waits this many minutes x its attempt number before an automatic retry.
+RETRY_BACKOFF_MINUTES = int(env("RETRY_BACKOFF_MINUTES", "5"))
 
 # --------------------------------------------------------------------------
 # Production hardening (applies when DEBUG is False)
