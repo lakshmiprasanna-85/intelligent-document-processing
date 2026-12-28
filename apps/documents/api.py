@@ -5,6 +5,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.automation.queue import try_enqueue
 from apps.audit.models import AuditEvent
 from apps.audit.services import record_event
 
@@ -68,6 +69,9 @@ class DocumentExtractView(APIView):
         if not job:
             return Response({"detail": "No processing job exists for this document."}, status=409)
         try:
+            if try_enqueue(job, actor=request.user):
+                job.refresh_from_db(fields=["status"])
+                return Response({"document_id": str(document.pk), "job_id": job.pk, "status": job.status}, status=202)
             job = extract_or_retry(job, actor=request.user)
         except InvalidTransition as exc:
             return Response({"code": "invalid_transition", "detail": str(exc)}, status=409)

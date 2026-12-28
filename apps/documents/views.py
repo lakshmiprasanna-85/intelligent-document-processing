@@ -4,6 +4,7 @@ from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
+from apps.automation.queue import try_enqueue
 from apps.audit.models import AuditEvent
 from apps.audit.services import record_event
 
@@ -57,6 +58,9 @@ def document_extract(request, pk):
         messages.error(request, "No processing job exists for this document.")
         return redirect("document_detail", pk=document.pk)
     try:
+        if try_enqueue(job, actor=request.user):
+            messages.success(request, "The document was queued for background processing. Refresh this page in a moment.")
+            return redirect("document_detail", pk=document.pk)
         extract_or_retry(job, actor=request.user)
     except InvalidTransition as exc:
         messages.error(request, str(exc))
