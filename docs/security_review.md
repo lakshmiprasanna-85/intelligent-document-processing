@@ -8,7 +8,7 @@ relying on a checklist.
 ## How to reproduce
 
 ```
-python manage.py check --deploy          # with DEBUG=False and HTTPS=True
+python manage.py check --deploy --fail-level WARNING   # DEBUG=False, HTTPS=True
 python -m pytest
 ```
 

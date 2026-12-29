@@ -6,7 +6,7 @@
 
 Uses the in-memory test database and a temporary private-storage folder, so it
 never touches your development data. Exits non-zero when a case mismatches or
-the overall field accuracy is below the threshold.
+the overall check accuracy is below the threshold.
 """
 import argparse
 import json
@@ -30,9 +30,10 @@ from django.core.management import call_command  # noqa: E402
 
 from apps.accounts.models import User  # noqa: E402
 from evaluation.runner import (  # noqa: E402
-    MIN_FIELD_ACCURACY,
+    MIN_CHECK_ACCURACY,
     accuracy_by_field,
     accuracy_by_reader,
+    case_totals,
     overall_accuracy,
     report,
     run_cases,
@@ -45,11 +46,13 @@ logging.getLogger("apps").setLevel(logging.WARNING)
 
 def _payload(results):
     matched, checked = summary(results)
+    passed, total = case_totals(results)
     return {
-        "field_accuracy": {"matched": matched, "checked": checked, "share": overall_accuracy(results)},
+        "check_accuracy": {"matched": matched, "checked": checked, "share": overall_accuracy(results)},
+        "cases": {"passed": passed, "total": total},
         "by_field": {name: {"matched": m, "checked": c} for name, (m, c) in accuracy_by_field(results).items()},
         "by_reader": {kind: {"matched": m, "checked": c} for kind, (m, c) in accuracy_by_reader(results).items()},
-        "cases": [
+        "results": [
             {
                 "name": result.name,
                 "kind": result.kind,
@@ -73,8 +76,8 @@ def main(argv=None):
     parser.add_argument(
         "--min-accuracy",
         type=float,
-        default=MIN_FIELD_ACCURACY,
-        help=f"fail when overall field accuracy is below this share (default: {MIN_FIELD_ACCURACY})",
+        default=MIN_CHECK_ACCURACY,
+        help=f"fail when overall check accuracy is below this share (default: {MIN_CHECK_ACCURACY})",
     )
     parser.add_argument("--json", dest="json_path", help="also write a machine-readable report to this path")
     args = parser.parse_args(argv)
@@ -90,8 +93,10 @@ def main(argv=None):
 
     print(report(results))
     matched, checked = summary(results)
+    passed, total = case_totals(results)
     accuracy = overall_accuracy(results)
-    print(f"\nfield accuracy: {matched}/{checked} ({accuracy:.0%})")
+    print(f"\ncases passed: {passed}/{total}")
+    print(f"check accuracy: {matched}/{checked} ({accuracy:.0%})")
     print(f"release threshold: {args.min_accuracy:.0%}")
 
     if args.json_path:

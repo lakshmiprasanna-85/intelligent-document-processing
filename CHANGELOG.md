@@ -4,7 +4,7 @@ All notable changes to the Intelligent Document Processing platform are
 recorded here. The project follows a four-week delivery plan; each week is a
 release milestone.
 
-## [1.0.0] - 2026-12-28
+## [1.0.0] - 2026-12-29
 
 First release. Weeks 1 to 4 are complete.
 
@@ -27,6 +27,10 @@ First release. Weeks 1 to 4 are complete.
   `docs/security_review.md`.
 - Added `docs/deployment.md`, `CHANGELOG.md`, a CI workflow and the `1.0.0`
   version number.
+- CI now fails on a deploy-check warning (`--fail-level WARNING`), on a missing
+  migration, on a failing test and on a below-threshold evaluation run.
+- Declared `Pillow` (used by OCR) and raised the `PyMuPDF` floor to 1.24.4 for
+  the `pymupdf` import name.
 
 ### Week 3 - reports, background and scheduled jobs
 

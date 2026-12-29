@@ -6,9 +6,12 @@ from apps.processing.models import ExtractedField, ExtractionState, JobStatus
 from apps.processing.services import extract_invoice_fields
 from evaluation.cases import CASES
 from evaluation.runner import (
-    MIN_FIELD_ACCURACY,
+    MIN_CHECK_ACCURACY,
+    CaseResult,
+    FieldResult,
     accuracy_by_field,
     accuracy_by_reader,
+    case_totals,
     meets_threshold,
     overall_accuracy,
     report,
@@ -57,10 +60,12 @@ def test_ocr_cases_are_skipped_when_tesseract_is_missing(uploader, monkeypatch):
     assert all(result.passed for result in results if not result.skipped)
 
 
-def test_field_accuracy_meets_the_release_threshold(uploader):
+def test_check_accuracy_above_the_release_gate(uploader):
     results = run_cases(uploader)
-    assert overall_accuracy(results) >= MIN_FIELD_ACCURACY
+    assert overall_accuracy(results) >= MIN_CHECK_ACCURACY
     assert meets_threshold(results)
+    passed, total = case_totals(results)
+    assert passed == total
 
 
 def test_accuracy_is_reported_per_field_and_per_reader(uploader):
@@ -72,6 +77,27 @@ def test_accuracy_is_reported_per_field_and_per_reader(uploader):
     by_reader = accuracy_by_reader(results)
     assert set(by_reader) <= {"csv", "xlsx", "pdf", "scan_pdf", "png"}
     assert all(matched == checked for matched, checked in by_reader.values())
+
+
+def test_release_gate_rejects_a_mismatch():
+    """The gate must fail on a single wrong field, not just on low accuracy."""
+    good = CaseResult(
+        "good", kind="csv", status="completed", fields=[FieldResult("invoice_number", "A", "A")]
+    )
+    bad = CaseResult(
+        "bad", kind="csv", status="completed", fields=[FieldResult("invoice_number", "A", "B")]
+    )
+    assert meets_threshold([good])
+    assert not meets_threshold([good, bad])
+
+
+def test_skipped_cases_do_not_count_against_the_gate():
+    skipped = CaseResult("scan", kind="png", skipped="Tesseract is not installed")
+    good = CaseResult(
+        "good", kind="csv", status="completed", fields=[FieldResult("invoice_number", "A", "A")]
+    )
+    assert meets_threshold([good, skipped])
+    assert case_totals([good, skipped]) == (1, 1)
 
 
 def test_report_contains_accuracy_sections(uploader):

@@ -32,7 +32,10 @@ def _script_csv():
 
 
 def test_deploy_check_is_clean_with_production_https_settings():
-    """`manage.py check --deploy` must pass once HTTPS is switched on."""
+    """`manage.py check --deploy` must pass once HTTPS is switched on.
+
+    fail_level="WARNING" makes a warning fail the test, matching the CI gate.
+    """
     with override_settings(
         SECRET_KEY=STRONG_SECRET_KEY,
         SECURE_SSL_REDIRECT=True,
@@ -40,9 +43,13 @@ def test_deploy_check_is_clean_with_production_https_settings():
         SECURE_HSTS_INCLUDE_SUBDOMAINS=True,
         SECURE_HSTS_PRELOAD=True,
     ):
-        stderr = io.StringIO()
-        call_command("check", deploy=True, stdout=io.StringIO(), stderr=stderr)
-    assert stderr.getvalue() == ""
+        call_command(
+            "check",
+            deploy=True,
+            fail_level="WARNING",
+            stdout=io.StringIO(),
+            stderr=io.StringIO(),
+        )
 
 
 def test_debug_is_off_and_cookies_are_secure():

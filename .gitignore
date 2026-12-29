@@ -232,3 +232,4 @@ staticfiles/
 venv/
 .venv/
 .pytest_cache/
+evaluation-report.json

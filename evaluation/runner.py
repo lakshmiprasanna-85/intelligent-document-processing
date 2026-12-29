@@ -9,8 +9,8 @@ from apps.processing.services import extract_invoice_fields
 
 from .cases import CASES, build
 
-# The release gate: at least this share of checked values must be right.
-MIN_FIELD_ACCURACY = 0.95
+# The release gate: at least this share of checks (fields plus job status) must be right.
+MIN_CHECK_ACCURACY = 0.95
 
 
 @dataclass
@@ -107,10 +107,20 @@ def accuracy_by_reader(results):
 
 
 def summary(results):
-    """Field-level accuracy over the cases that actually ran."""
+    """Check-level accuracy over the cases that actually ran.
+
+    One check is one expected field value or the job status, so a case that
+    matches completely contributes 5 of 5.
+    """
     checked = sum(result.checked for result in results if not result.skipped)
     matched = sum(result.matched for result in results if not result.skipped)
     return matched, checked
+
+
+def case_totals(results):
+    """(passed, total) cases - a case passes only when nothing mismatched."""
+    ran = [result for result in results if not result.skipped]
+    return sum(1 for result in ran if result.passed), len(ran)
 
 
 def overall_accuracy(results):
@@ -118,7 +128,7 @@ def overall_accuracy(results):
     return matched / checked if checked else 0.0
 
 
-def meets_threshold(results, threshold=MIN_FIELD_ACCURACY):
+def meets_threshold(results, threshold=MIN_CHECK_ACCURACY):
     return overall_accuracy(results) >= threshold and all(
         result.passed for result in results if not result.skipped
     )

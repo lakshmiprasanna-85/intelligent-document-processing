@@ -110,9 +110,10 @@ python -m pytest
 python scripts/run_evaluation.py
 ```
 
-`check --deploy` must print no warnings, the test suite must pass, and the
-evaluation script must report at least 95% field accuracy. On a server without
-Tesseract the two OCR cases are skipped, not failed.
+`check --deploy` must print no warnings (use `--fail-level WARNING` so a warning
+exits non-zero), the test suite must pass, and the evaluation script must report
+at least 95% check accuracy. On a server without Tesseract the two OCR cases are
+skipped, not failed.
 
 ## 7. Backups and monitoring
 

@@ -2,7 +2,7 @@
 
 The evaluation set measures extraction accuracy on documents the pipeline has
 never seen. It is the release gate for Week 4: a build is only shippable when
-every case matches its expected values and overall field accuracy is at least
+every case matches its expected values and overall check accuracy is at least
 **95%**.
 
 ## How it runs
@@ -15,7 +15,7 @@ python scripts/run_evaluation.py --min-accuracy 0.95
 
 The script uses the in-memory test database and a temporary private-storage
 folder, so it never touches development data. It exits non-zero when a case
-mismatches or overall accuracy falls below the threshold. The same set runs
+mismatches or overall check accuracy falls below the threshold. The same set runs
 under pytest as `tests/test_evaluation.py`.
 
 ## What a case checks
@@ -30,7 +30,8 @@ declares:
 - `requires_ocr` - skipped (not failed) when Tesseract is not installed.
 
 Every case contributes five checks: the four invoice fields plus the job
-status. The score for a case is `matched/5`.
+status. The score for a case is `matched/5`, and the aggregate below is the
+share of checks that matched.
 
 ## Cases
 
@@ -71,19 +72,21 @@ a later run can compare against it.
 On a machine without Tesseract (the two OCR cases are skipped):
 
 ```
-field accuracy: 65/65 (100%)
+cases passed: 13/13
+check accuracy: 65/65 (100%)
 release threshold: 95%
 ```
 
-With Tesseract installed the two OCR cases run and the set covers 75 checks.
+With Tesseract installed the two OCR cases run as well: 15/15 cases and 75
+checks.
 
 ## Release gate
 
-`tests/test_evaluation.py::test_field_accuracy_meets_the_release_threshold`
-fails the build when either condition is false:
+`tests/test_evaluation.py::test_check_accuracy_above_the_release_gate` fails the
+build when either condition is false:
 
 1. every case that ran has no mismatches, and
-2. overall field accuracy is at least `MIN_FIELD_ACCURACY` (0.95).
+2. overall check accuracy is at least `MIN_CHECK_ACCURACY` (0.95).
 
 Lowering the threshold requires a documented reason in this file and in the
 changelog, because it weakens the release gate.

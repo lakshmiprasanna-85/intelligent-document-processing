@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -33,7 +36,11 @@ jobs:
       - name: Django deploy checks
         env:
           HTTPS: "True"
-        run: python manage.py check --deploy
+        # A warning is a failed build: docs/security_review.md promises that.
+        run: python manage.py check --deploy --fail-level WARNING
+
+      - name: Migrations are up to date
+        run: python manage.py makemigrations --check --dry-run
 
       - name: Tests
         run: python -m pytest -q

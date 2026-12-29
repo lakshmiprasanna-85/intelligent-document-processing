@@ -40,7 +40,7 @@ python scripts/run_evaluation.py
 python scripts/run_evaluation.py --json evaluation-report.json --min-accuracy 0.95
 ```
 
-`evaluation/cases.py` holds 15 documents (CSV, Excel, digital PDF, scanned PDF and PNG), including a deliberately broken invoice. They cover clean files, currency symbols, day-first dates, zero and negative amounts, future dates, Unicode names, missing optional fields and formula cells. Cases are built at run time, so no binary fixtures are committed. Each case is scored on four fields and the resulting job status; the script reports accuracy per case, per field and per reader, and exits non-zero when a case mismatches or overall field accuracy is below the **95% release threshold**. The same set runs under pytest as `tests/test_evaluation.py`.
+`evaluation/cases.py` holds 15 documents (CSV, Excel, digital PDF, scanned PDF and PNG), including a deliberately broken invoice. They cover clean files, currency symbols, day-first dates, zero and negative amounts, future dates, Unicode names, missing optional fields and formula cells. Cases are built at run time, so no binary fixtures are committed. Each case is scored on four fields and the resulting job status; the script reports accuracy per case, per field and per reader, and exits non-zero when a case mismatches or overall check accuracy is below the **95% release threshold**. The same set runs under pytest as `tests/test_evaluation.py`.
 
 With Tesseract installed the two OCR cases run (75 checks); without it they are skipped, not failed (65 checks). See `docs/evaluation.md` for the case list and metrics.
 
@@ -88,7 +88,8 @@ Tesseract is optional at runtime: without it, extraction still works and scanned
 - Windows: install from the [UB Mannheim installer](https://github.com/UB-Mannheim/tesseract/wiki), add the install folder (for example `C:\Program Files\Tesseract-OCR`) to your PATH, and open a new terminal.
 - Debian/Ubuntu: `sudo apt-get install tesseract-ocr`
 
-Without Tesseract, the three OCR tests are skipped (101 passed, 3 skipped); with it, all 104 run.
+Without Tesseract, 8 tests are skipped (161 passed, 8 skipped): the three OCR tests and five
+Celery tests. With Tesseract installed the OCR tests run too (164 passed, 5 skipped).
 
 ### Week 3: background and scheduled jobs
 
@@ -101,7 +102,7 @@ The **Automation** page shows scheduled tasks and the run history; the **Error r
 
 ### Week 4: accuracy, security and release
 
-- **Accuracy evaluation.** The set now has 15 cases and scores every field plus the job status. The runner reports accuracy per case, per field and per reader, and a build only ships when every case matches and overall field accuracy is at least 95%. Currency symbols are normalized, and the PDF total pattern tolerates a short separator (such as a currency symbol or its glyph) between the label and the number. See `docs/evaluation.md`.
+- **Accuracy evaluation.** The set now has 15 cases and scores every field plus the job status. The runner reports accuracy per case, per field and per reader, and a build only ships when every case matches and overall check accuracy is at least 95%. Currency symbols are normalized, and the PDF total pattern tolerates a short separator (such as a currency symbol or its glyph) between the label and the number. See `docs/evaluation.md`.
 - **Security review.** `docs/security_review.md` records 20 controls with the test that proves each one. Production settings now add `HttpOnly` and `SameSite=Lax` session cookies, `Cross-Origin-Opener-Policy`, `CSRF_TRUSTED_ORIGINS` and an opt-in `SECURE_PROXY_SSL_HEADER` for reverse proxies. `python manage.py check --deploy` is clean when `HTTPS=True`. `tests/test_security.py` covers the deploy check, security headers, CSRF, cookie flags, XSS escaping, private storage, path traversal and open redirects.
 - **Release.** Version `1.0.0`, `CHANGELOG.md`, `docs/deployment.md` and a GitHub Actions workflow that runs the deploy check, the full test suite and the accuracy gate. The README keeps a text-only status update; UI screenshots are intentionally not committed yet.
 
