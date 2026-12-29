@@ -119,7 +119,7 @@ The **Automation** page shows scheduled tasks and the run history; the **Error r
 
 ## Documentation
 
-`docs/requirements.md` (supported formats and extraction fields), `docs/role_permission_matrix.md`, `docs/schema.md` (data model), `docs/evaluation.md` (accuracy set, metrics and release gate), `docs/security_review.md` (controls, evidence and residual risks), `docs/deployment.md` (production checklist), `CHANGELOG.md` (release history), `samples/` (synthetic sample files).
+`docs/requirements.md` (supported formats and extraction fields), `docs/architecture.md` (components, document life cycle, trade-offs), `docs/kpis.md` (accuracy and operational KPIs; `python manage.py kpi_report`), `docs/role_permission_matrix.md`, `docs/schema.md` (data model), `docs/evaluation.md` (accuracy set, metrics and release gate), `docs/security_review.md` (controls, evidence and residual risks), `docs/deployment.md` (production checklist), `CHANGELOG.md` (release history), `samples/` (synthetic sample files).
 
 ## Security
 
