@@ -9,7 +9,7 @@ A Django + Django REST Framework platform that accepts PDF, CSV, Excel and image
 | 1 | Requirements, secure uploads, processing-job foundation | Done |
 | 2 | Text extraction, OCR, validation, review screen, evaluation set | Done |
 | 3 | Excel/PDF reports, background and scheduled jobs | Done |
-| 4 | Accuracy evaluation, security review, release | Planned |
+| 4 | Accuracy evaluation, security review, release | Done - release 1.0.0 |
 
 ## Setup (Windows)
 
@@ -37,9 +37,12 @@ Open http://127.0.0.1:8000 and sign in as `demo_uploader`, `demo_reviewer` or `d
 ```
 python -m pytest
 python scripts/run_evaluation.py
+python scripts/run_evaluation.py --json evaluation-report.json --min-accuracy 0.95
 ```
 
-`evaluation/cases.py` holds six documents (CSV, Excel, digital PDF, scanned PDF, PNG and one deliberately broken invoice), each with the values a correct extraction must produce. Cases are built at run time, so no binary fixtures are committed. The script prints a score per case and exits non-zero on a mismatch; the same set runs under pytest as `tests/test_evaluation.py`.
+`evaluation/cases.py` holds 15 documents (CSV, Excel, digital PDF, scanned PDF and PNG), including a deliberately broken invoice. They cover clean files, currency symbols, day-first dates, zero and negative amounts, future dates, Unicode names, missing optional fields and formula cells. Cases are built at run time, so no binary fixtures are committed. Each case is scored on four fields and the resulting job status; the script reports accuracy per case, per field and per reader, and exits non-zero when a case mismatches or overall check accuracy is below the **95% release threshold**. The same set runs under pytest as `tests/test_evaluation.py`.
+
+With Tesseract installed the two OCR cases run (75 checks); without it they are skipped, not failed (65 checks). See `docs/evaluation.md` for the case list and metrics.
 
 ## How it works
 
@@ -85,7 +88,11 @@ Tesseract is optional at runtime: without it, extraction still works and scanned
 - Windows: install from the [UB Mannheim installer](https://github.com/UB-Mannheim/tesseract/wiki), add the install folder (for example `C:\Program Files\Tesseract-OCR`) to your PATH, and open a new terminal.
 - Debian/Ubuntu: `sudo apt-get install tesseract-ocr`
 
-Without Tesseract, the three OCR tests are skipped (101 passed, 3 skipped); with it, all 104 run.
+Tests that need an optional extra are skipped, not failed: three OCR tests need Tesseract and
+five background tests need Celery. Without either, 161 pass and 8 skip; with Celery, 166 pass and
+3 skip. CI runs the suite three times: with the base requirements, with
+`requirements-worker.txt` so the Celery background path is covered, and against a
+PostgreSQL service so the production database is covered (`TEST_DB_ENGINE=postgres`).
 
 ### Week 3: background and scheduled jobs
 
@@ -95,6 +102,12 @@ The **Automation** page shows scheduled tasks and the run history; the **Error r
 - **Automatic retries:** a failed document is retried by the "process queued documents" task after a back-off of 5 minutes x the attempt number (`RETRY_BACKOFF_MINUTES`), up to 3 attempts in total. After that it stays failed and appears in the error report.
 - **Running the scheduler (no Redis needed):** `python manage.py run_scheduled_tasks --loop` checks every minute. Without `--loop` it checks once, so it also works from Windows Task Scheduler or cron.
 - **Celery + Redis (optional):** leave `CELERY_BROKER_URL` empty and everything runs inline in the request, as in Week 2. Set it (for example `redis://localhost:6379/0`) after `python -m pip install -r requirements-worker.txt`, and the Extract and Retry buttons queue the document for a worker instead. Start the worker with `celery -A config worker -l info` (add `--pool=solo` on Windows) and the scheduler with `celery -A config beat -l info`. Redis does not run natively on Windows; use Docker or WSL. If the broker cannot be reached, the app falls back to inline processing instead of leaving documents queued.
+
+### Week 4: accuracy, security and release
+
+- **Accuracy evaluation.** The set now has 15 cases and scores every field plus the job status. The runner reports accuracy per case, per field and per reader, and a build only ships when every case matches and overall check accuracy is at least 95%. Currency symbols are normalized, and the PDF total pattern tolerates a short separator (such as a currency symbol or its glyph) between the label and the number. See `docs/evaluation.md`.
+- **Security review.** `docs/security_review.md` records 20 controls with the test that proves each one. Production settings now add `HttpOnly` and `SameSite=Lax` session cookies, `Cross-Origin-Opener-Policy`, `CSRF_TRUSTED_ORIGINS` and an opt-in `SECURE_PROXY_SSL_HEADER` for reverse proxies. `python manage.py check --deploy` is clean when `HTTPS=True`. `tests/test_security.py` covers the deploy check, security headers, CSRF, cookie flags, XSS escaping, private storage, path traversal and open redirects.
+- **Release.** Version `1.0.0`, `CHANGELOG.md`, `docs/deployment.md` and a GitHub Actions workflow that runs the deploy check, the full test suite and the accuracy gate. The README keeps a text-only status update; UI screenshots are intentionally not committed yet.
 
 ## API
 
@@ -106,11 +119,11 @@ The **Automation** page shows scheduled tasks and the run history; the **Error r
 
 ## Documentation
 
-`docs/requirements.md` (supported formats and extraction fields), `docs/role_permission_matrix.md`, `docs/schema.md` (data model), `samples/` (synthetic sample files).
+`docs/requirements.md` (supported formats and extraction fields), `docs/role_permission_matrix.md`, `docs/schema.md` (data model), `docs/evaluation.md` (accuracy set, metrics and release gate), `docs/security_review.md` (controls, evidence and residual risks), `docs/deployment.md` (production checklist), `CHANGELOG.md` (release history), `samples/` (synthetic sample files).
 
 ## Security
 
-Private storage outside the web root, magic-byte validation, SHA-256 duplicate detection, per-owner access (404 for others), audit log, secure-by-default settings (DEBUG off unless set), secrets only in `.env`, and synthetic demo data only.
+Private storage outside the web root, magic-byte validation, SHA-256 duplicate detection, per-owner access (404 for others), audit log, secure-by-default settings (DEBUG off unless set), secrets only in `.env`, and synthetic demo data only. Week 4 adds `HttpOnly`/`SameSite` session cookies, `Cross-Origin-Opener-Policy`, `CSRF_TRUSTED_ORIGINS`, opt-in proxy TLS handling, a clean `check --deploy` when `HTTPS=True`, and `tests/test_security.py`. See `docs/security_review.md` for the full review.
 
 ## Known limitations
 
@@ -119,3 +132,12 @@ Private storage outside the web root, magic-byte validation, SHA-256 duplicate d
 - Scheduled tasks are checked once a minute at best, and the Redis/Celery path needs Docker or WSL on Windows (the inline mode and `run_scheduled_tasks` do not).
 - In background mode the document page does not refresh by itself; reload it to see the new status.
 - The PDF report uses the built-in PDF fonts, so characters outside Western European alphabets print as `?`.
+
+## Contributors
+
+- Lakshmi Prasanna Kolli ([@lakshmiprasanna-85](https://github.com/lakshmiprasanna-85))
+- Abhinav Shukla ([@abhinavshukla152005-beep](https://github.com/abhinavshukla152005-beep))
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

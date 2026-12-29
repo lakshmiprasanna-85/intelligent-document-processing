@@ -1,11 +1,30 @@
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 from django.conf import settings
 from django.core.management import call_command
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+
 
 def test_system_check_passes():
     call_command("check")
+
+
+def test_app_refuses_to_start_without_a_secret_key():
+    """With DEBUG off and no SECRET_KEY the settings module must refuse to load."""
+    env = {**os.environ, "SECRET_KEY": "", "DEBUG": "False", "DJANGO_SETTINGS_MODULE": "config.settings"}
+    result = subprocess.run(
+        [sys.executable, "-c", "import config.settings"],
+        cwd=BASE_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0
+    assert "SECRET_KEY must be set" in result.stderr
 
 
 def test_debug_is_off_in_tests():
