@@ -55,3 +55,31 @@ jobs:
           name: evaluation-report
           path: evaluation-report.json
           if-no-files-found: ignore
+
+  background:
+    # Celery is an optional extra, so the tests that exercise it skip in the job
+    # above. Install it here and run the suite again, or the background path is
+    # never tested anywhere.
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: ci-only-key-0123456789abcdefghijklmnopqrstuvwxyz-ABCDEFG
+      DEBUG: "False"
+      ALLOWED_HOSTS: localhost,127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-worker.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-worker.txt
+
+      - name: Tests with Celery installed
+        run: python -m pytest -q

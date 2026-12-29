@@ -88,8 +88,10 @@ Tesseract is optional at runtime: without it, extraction still works and scanned
 - Windows: install from the [UB Mannheim installer](https://github.com/UB-Mannheim/tesseract/wiki), add the install folder (for example `C:\Program Files\Tesseract-OCR`) to your PATH, and open a new terminal.
 - Debian/Ubuntu: `sudo apt-get install tesseract-ocr`
 
-Without Tesseract, 8 tests are skipped (161 passed, 8 skipped): the three OCR tests and five
-Celery tests. With Tesseract installed the OCR tests run too (164 passed, 5 skipped).
+Tests that need an optional extra are skipped, not failed: three OCR tests need Tesseract and
+five background tests need Celery. Without either, 161 pass and 8 skip; with Celery, 166 pass and
+3 skip. CI runs the suite twice - once with the base requirements, once with
+`requirements-worker.txt` - so both the inline and the background path are covered.
 
 ### Week 3: background and scheduled jobs
 

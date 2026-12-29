@@ -28,7 +28,9 @@ First release. Weeks 1 to 4 are complete.
 - Added `docs/deployment.md`, `CHANGELOG.md`, a CI workflow and the `1.0.0`
   version number.
 - CI now fails on a deploy-check warning (`--fail-level WARNING`), on a missing
-  migration, on a failing test and on a below-threshold evaluation run.
+  migration, on a failing test and on a below-threshold evaluation run. A second
+  job installs `requirements-worker.txt` so the Celery background path is tested
+  too instead of being skipped.
 - Declared `Pillow` (used by OCR) and raised the `PyMuPDF` floor to 1.24.4 for
   the `pymupdf` import name.
 
