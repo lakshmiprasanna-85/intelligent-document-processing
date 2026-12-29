@@ -12,7 +12,6 @@ jobs:
       # CI-only values. Never use these outside the test run.
       SECRET_KEY: ci-only-key-0123456789abcdefghijklmnopqrstuvwxyz-ABCDEFG
       DEBUG: "False"
-      HTTPS: "True"
       ALLOWED_HOSTS: localhost,127.0.0.1
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +31,8 @@ jobs:
           pip install -r requirements.txt
 
       - name: Django deploy checks
+        env:
+          HTTPS: "True"
         run: python manage.py check --deploy
 
       - name: Tests
