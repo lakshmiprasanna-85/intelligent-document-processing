@@ -126,6 +126,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Confirm PostgreSQL is the database in use
+        run: |
+          python - <<'PY'
+          import os, django
+          os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings_test")
+          django.setup()
+          from django.conf import settings
+          engine = settings.DATABASES["default"]["ENGINE"]
+          print("engine:", engine)
+          assert "postgresql" in engine, f"expected PostgreSQL, got {engine}"
+          PY
+
       - name: Tests on PostgreSQL
         run: python -m pytest -q
 
