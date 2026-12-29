@@ -4,6 +4,10 @@ All notable changes to the Intelligent Document Processing platform are
 recorded here. The project follows a four-week delivery plan; each week is a
 release milestone.
 
+## [Unreleased]
+
+- Added `docs/architecture.md` and `docs/kpis.md`, and the `kpi_report` management command that computes the operational KPIs from live data.
+
 ## [1.0.0] - 2026-12-29
 
 First release. Weeks 1 to 4 are complete.
