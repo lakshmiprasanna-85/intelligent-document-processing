@@ -189,6 +189,25 @@ CASES = (
         },
         expected_status="needs_review",
     ),
+    Case(
+        name="pdf-quantity-before-total",
+        kind="pdf",
+        lines=(
+            "Invoice No: INV-EVAL-16\n"
+            "Customer: Kilo Traders\n"
+            "Invoice Date: 20/02/2026\n"
+            "Total items: 3\n"
+            "Total weight 4 kg\n"
+            "Grand Total: 900.00"
+        ),
+        expected={
+            "invoice_number": "INV-EVAL-16",
+            "customer_name": "Kilo Traders",
+            "invoice_date": "2026-02-20",
+            "total_amount": "900.00",
+        },
+        expected_status="needs_review",
+    ),
     # --- Defects that must be flagged, never invented ---------------------
     Case(
         name="csv-defects",
