@@ -90,8 +90,9 @@ Tesseract is optional at runtime: without it, extraction still works and scanned
 
 Tests that need an optional extra are skipped, not failed: three OCR tests need Tesseract and
 five background tests need Celery. Without either, 161 pass and 8 skip; with Celery, 166 pass and
-3 skip. CI runs the suite twice - once with the base requirements, once with
-`requirements-worker.txt` - so both the inline and the background path are covered.
+3 skip. CI runs the suite three times: with the base requirements, with
+`requirements-worker.txt` so the Celery background path is covered, and against a
+PostgreSQL service so the production database is covered (`TEST_DB_ENGINE=postgres`).
 
 ### Week 3: background and scheduled jobs
 
@@ -136,3 +137,7 @@ Private storage outside the web root, magic-byte validation, SHA-256 duplicate d
 
 - Lakshmi Prasanna Kolli ([@lakshmiprasanna-85](https://github.com/lakshmiprasanna-85))
 - Abhinav Shukla ([@abhinavshukla152005-beep](https://github.com/abhinavshukla152005-beep))
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

@@ -4,8 +4,9 @@
     python scripts/run_evaluation.py --json evaluation-report.json
     python scripts/run_evaluation.py --min-accuracy 0.95
 
-Uses the in-memory test database and a temporary private-storage folder, so it
-never touches your development data. Exits non-zero when a case mismatches or
+Creates a throwaway test database and a temporary private-storage folder, so it
+never touches your development data. With TEST_DB_ENGINE=postgres the test
+database is created on the PostgreSQL server named by DB_*. Exits non-zero when a case mismatches or
 the overall check accuracy is below the threshold.
 """
 import argparse
@@ -26,7 +27,8 @@ django.setup()
 import logging  # noqa: E402
 
 from django.conf import settings  # noqa: E402
-from django.core.management import call_command  # noqa: E402
+from django.db import connection  # noqa: E402
+from django.test.utils import setup_test_environment, teardown_test_environment  # noqa: E402
 
 from apps.accounts.models import User  # noqa: E402
 from evaluation.runner import (  # noqa: E402
@@ -84,11 +86,15 @@ def main(argv=None):
 
     storage_root = Path(tempfile.mkdtemp(prefix="idp-evaluation-"))
     settings.PRIVATE_STORAGE_ROOT = storage_root
+    setup_test_environment()
+    # A throwaway test database, so the configured one is never migrated or written to.
+    old_config = connection.creation.create_test_db(verbosity=0, autoclobber=True)
     try:
-        call_command("migrate", verbosity=0, interactive=False)
         user = User.objects.create_user(username="evaluation", password=None, role=User.Role.ADMIN)
         results = run_cases(user)
     finally:
+        connection.creation.destroy_test_db(old_config, verbosity=0)
+        teardown_test_environment()
         shutil.rmtree(storage_root, ignore_errors=True)
 
     print(report(results))

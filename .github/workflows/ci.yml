@@ -83,3 +83,51 @@ jobs:
 
       - name: Tests with Celery installed
         run: python -m pytest -q
+
+  postgres:
+    # The same suite and the same evaluation, against the database that
+    # docs/deployment.md recommends for production.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: idp_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SECRET_KEY: ci-only-key-0123456789abcdefghijklmnopqrstuvwxyz-ABCDEFG
+      DEBUG: "False"
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      TEST_DB_ENGINE: postgres
+      DB_NAME: idp_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Tests on PostgreSQL
+        run: python -m pytest -q
+
+      - name: Accuracy evaluation on PostgreSQL
+        run: python scripts/run_evaluation.py

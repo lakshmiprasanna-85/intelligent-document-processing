@@ -33,6 +33,10 @@ First release. Weeks 1 to 4 are complete.
   too instead of being skipped.
 - Declared `Pillow` (used by OCR) and raised the `PyMuPDF` floor to 1.24.4 for
   the `pymupdf` import name.
+- The test settings and the evaluation script can run against PostgreSQL
+  (`TEST_DB_ENGINE=postgres`); a third CI job does exactly that. The evaluation
+  now uses a throwaway test database, so it never migrates the configured one.
+- Added the MIT licence.
 
 ### Week 3 - reports, background and scheduled jobs
 
