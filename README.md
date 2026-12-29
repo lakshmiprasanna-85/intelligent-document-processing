@@ -127,6 +127,7 @@ Private storage outside the web root, magic-byte validation, SHA-256 duplicate d
 
 ## Known limitations
 
+- The 100% accuracy score is on a small synthetic evaluation set with clean scans (see `docs/evaluation.md`), so it is not an accuracy estimate for real, messy invoices.
 - CSV and Excel extraction reads only the first data row.
 - Extraction rules (header aliases and PDF label patterns) are defined in code, not yet configurable.
 - Scheduled tasks are checked once a minute at best, and the Redis/Celery path needs Docker or WSL on Windows (the inline mode and `run_scheduled_tasks` do not).

@@ -18,7 +18,8 @@ First release. Weeks 1 to 4 are complete.
   enforced by `scripts/run_evaluation.py` and `tests/test_evaluation.py`.
 - Added `--json` and `--min-accuracy` options to the evaluation script.
 - Currency symbols are now stripped from amounts, and the PDF total pattern
-  tolerates any short separator between the label and the number.
+  tolerates a currency code and up to three symbol characters between the label
+  and the number (but no letters, so `Total items: 3` is not read as an amount).
 - Hardened production settings: `HttpOnly` and `SameSite=Lax` session cookies,
   `Cross-Origin-Opener-Policy`, `CSRF_TRUSTED_ORIGINS`, and an opt-in
   `SECURE_PROXY_SSL_HEADER` for reverse proxies.

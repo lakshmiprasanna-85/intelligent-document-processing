@@ -167,7 +167,14 @@ INVOICE_PATTERNS = {
     "invoice_number": r"(?:invoice\s*(?:number|no\.?|#))[\s:#-]*([A-Z0-9][A-Z0-9/_-]{1,99})",
     "customer_name": r"(?:bill\s*to|customer|client)[\s:]+([^\r\n]{2,80})",
     "invoice_date": r"(?:invoice\s*date|date)[\s:]+(\d{1,4}[/-]\d{1,2}[/-]\d{1,4})",
-    "total_amount": r"(?:grand\s*total|total\s*(?:amount|due)?)[^\d\n]{0,12}([0-9][0-9,]*(?:\.\d{1,2})?)",
+    # After the label we allow a short "(incl. GST)" note, a currency code, and up to three
+    # symbol characters (a PDF font without the rupee glyph can turn it into a dot or "?").
+    # Letters are not allowed, so "Total items: 3" or "Total weight 4 kg" are never read as the amount.
+    "total_amount": (
+        r"(?:grand\s*total|total\s*(?:amount|due)?)"
+        r"(?:\s*\([^)\n]{1,20}\))?[\s:]*(?:INR|USD|EUR|GBP|Rs\.?)?[\s:]*[^\w\s]{0,3}\s*"
+        r"([0-9][0-9,]*(?:\.\d{1,2})?)"
+    ),
 }
 
 
