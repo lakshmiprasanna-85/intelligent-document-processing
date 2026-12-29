@@ -1,7 +1,7 @@
 # Accuracy evaluation (Week 4)
 
-The evaluation set measures extraction accuracy on documents the pipeline has
-never seen. It is the release gate for Week 4: a build is only shippable when
+The evaluation set measures extraction accuracy on a fixed set of synthetic
+documents (see *Limits* below). It is the release gate for Week 4: a build is only shippable when
 every case matches its expected values and overall check accuracy is at least
 **95%**.
 
@@ -47,6 +47,7 @@ share of checks that matched.
 | `csv-zero-total` | CSV | Zero is a valid amount, not a defect |
 | `csv-unicode-name` | CSV | Non-ASCII customer names survive unchanged |
 | `pdf-currency-total` | PDF | Currency symbol before the amount is tolerated |
+| `pdf-quantity-before-total` | PDF | `Total items` and `Total weight` lines are never read as the amount |
 | `csv-defects` | CSV | Short name, bad date and non-numeric amount are flagged |
 | `csv-negative-total` | CSV | Negative amount is rejected |
 | `csv-future-date` | CSV | Future invoice date is rejected |
@@ -72,12 +73,12 @@ a later run can compare against it.
 On a machine without Tesseract (the two OCR cases are skipped):
 
 ```
-cases passed: 13/13
-check accuracy: 65/65 (100%)
+cases passed: 14/14
+check accuracy: 70/70 (100%)
 release threshold: 95%
 ```
 
-With Tesseract installed the two OCR cases run as well: 15/15 cases and 75
+With Tesseract installed the two OCR cases run as well: 16/16 cases and 80
 checks.
 
 ## Release gate
@@ -90,3 +91,18 @@ build when either condition is false:
 
 Lowering the threshold requires a documented reason in this file and in the
 changelog, because it weakens the release gate.
+
+## Limits
+
+A score of 100% here means the pipeline handles every case in this file. It is
+not an estimate of accuracy on real invoices:
+
+- The cases are synthetic and were written by the same team that wrote the
+  extraction rules, so they favour the rules.
+- The scanned PDF and PNG cases are clean rendered text. They do not cover blur,
+  skew, noise, stamps, handwriting or multi-column layouts.
+- There are 16 cases and 80 checks, which is too few to claim a precise rate.
+- Only the first data row of a CSV or Excel file is read.
+
+Before relying on the numbers with real documents, add a sample of real (or
+realistically degraded) invoices and re-run the evaluation.
